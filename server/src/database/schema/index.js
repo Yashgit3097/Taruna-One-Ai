@@ -18,3 +18,4 @@ export { quotationItems } from './quotationItems.js';
 export { quotationVersions } from './quotationVersions.js';
 export { quotationActivities } from './quotationActivities.js';
 export { quotationTemplates } from './quotationTemplates.js';
+export { quotationDocuments } from './quotationDocuments.js';

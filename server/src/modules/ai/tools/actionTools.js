@@ -5,7 +5,9 @@ import { BadRequestError, ForbiddenError } from '../../../common/errors/AppError
 import { contactService } from '../../contacts/services/contactService.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { quotationCalculationService } from '../../quotations/services/quotationCalculationService.js';
+import { quotationDocumentService } from '../../quotations/services/quotationDocumentService.js';
 import { quotationService } from '../../quotations/services/quotationService.js';
+import { quotationTemplateService } from '../../quotations/services/quotationTemplateService.js';
 import { createQuotationSchema } from '../../quotations/validators/quotationValidators.js';
 import { taskService } from '../../tasks/services/taskService.js';
 
@@ -566,6 +568,95 @@ export const actionToolDefinitions = [
         entityId: created.quotation.id,
         quotationNumber: created.quotation.quotationNumber,
         quotation: created.quotation,
+      };
+    },
+  },
+  {
+    name: 'generate_quotation_pdf',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'generate_quotation_pdf',
+      description:
+        'Propose generating a PDF document for an existing saved quotation. Requires explicit user confirmation before execution.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Saved quotation UUID' },
+          templateId: { type: Type.STRING, description: 'Optional quotation template UUID; defaults to workspace default template' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          templateId: z.string().uuid().optional().nullable(),
+        })
+        .parse(args || {});
+
+      const details = await quotationService.getQuotation({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+
+      let template = null;
+      const templates = await quotationTemplateService.list({
+        workspaceId: ctx.workspace.id,
+      });
+      if (parsed.templateId) {
+        template = templates.find((t) => t.id === parsed.templateId);
+        if (!template) {
+          throw new BadRequestError('Selected quotation template does not belong to this workspace');
+        }
+      } else {
+        template = templates.find((t) => t.isDefault) || templates[0] || null;
+      }
+
+      const quotation = details.quotation;
+      return {
+        actionType: 'GENERATE_QUOTATION_PDF',
+        title: `Generate PDF for ${quotation.quotationNumber}`,
+        summary: `Generate an A4 PDF for "${quotation.title}" (${quotation.customerNameSnapshot || 'No customer'})${template ? ` using template "${template.name}"` : ''}.`,
+        payload: {
+          quotationId: quotation.id,
+          templateId: template?.id || null,
+        },
+        previewData: {
+          summary: `Generate PDF for ${quotation.quotationNumber}`,
+          fields: {
+            Quotation: quotation.quotationNumber,
+            Title: quotation.title,
+            Customer: quotation.customerNameSnapshot || '—',
+            Total: `${quotation.currency} ${quotation.grandTotal}`,
+            Template: template?.name || 'Workspace Default',
+          },
+          quotationId: quotation.id,
+          quotationNumber: quotation.quotationNumber,
+          templateName: template?.name || 'Workspace Default',
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const result = await quotationDocumentService.renderPdfBuffer({
+        quotationId: payload.quotationId,
+        templateId: payload.templateId || null,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+
+      return {
+        message: `PDF for ${result.quotation.quotationNumber} is ready.`,
+        entityType: 'QUOTATION_PDF',
+        entityId: result.quotation.id,
+        quotationId: result.quotation.id,
+        quotationNumber: result.quotation.quotationNumber,
+        templateId: result.template?.id || null,
+        fileName: result.fileName,
+        documentVersion: result.historyEntry.documentVersion,
       };
     },
   },

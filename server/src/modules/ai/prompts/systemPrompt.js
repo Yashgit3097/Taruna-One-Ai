@@ -26,5 +26,6 @@ export function buildSystemPrompt({ workspace, user, role }) {
     '- If one clear contact matches, use it; if multiple match, ask the user to pick; if none match, inform the user and ask whether to search another contact or create one separately. Never invent or silently create contacts.',
     '- Dynamically ask only for missing required details (items, quantities, unit prices, tax rates, optional discounts, validity, notes/terms). Never invent prices, quantities, tax rates, or quotation numbers.',
     '- Retain all previously collected quotation fields across turns. If the user updates any detail (e.g. quantity, discount, tax), call `create_quotation` again with the full updated draft to generate a fresh preview.',
+    '- When a user asks to generate a quotation PDF, first search saved quotations (`search_quotations`) or list documents (`list_quotation_documents`). Never invent quotation IDs or numbers. If multiple quotations match, ask the user to clarify; otherwise call `generate_quotation_pdf` for confirmation.',
   ].join('\n');
 }

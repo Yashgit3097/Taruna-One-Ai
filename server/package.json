@@ -16,6 +16,7 @@
   "author": "Taruna Technology",
   "license": "ISC",
   "dependencies": {
+    "@expo-google-fonts/noto-sans": "^0.4.2",
     "@google/genai": "^3.10.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
@@ -25,6 +26,7 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.2",
     "helmet": "^8.1.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.20.0",
     "zod": "^4.3.6"
   },

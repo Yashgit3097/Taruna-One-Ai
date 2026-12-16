@@ -6,6 +6,8 @@ import { contactService } from '../../contacts/services/contactService.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { notificationService } from '../../notifications/services/notificationService.js';
+import { quotationDocumentService } from '../../quotations/services/quotationDocumentService.js';
+import { quotationService } from '../../quotations/services/quotationService.js';
 import { quotationTemplateService } from '../../quotations/services/quotationTemplateService.js';
 import { taskService } from '../../tasks/services/taskService.js';
 
@@ -395,6 +397,98 @@ export const readOnlyToolDefinitions = [
           defaultCurrency: t.defaultCurrency,
           defaultNotes: t.defaultNotes,
           defaultTerms: t.defaultTerms,
+        })),
+      };
+    },
+  },
+  {
+    name: 'search_quotations',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'search_quotations',
+      description: 'Search saved quotations in the active workspace by quotation number, title, customer name, or status.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          q: { type: Type.STRING, description: 'Search text (quotation number, title, customer name)' },
+          status: {
+            type: Type.STRING,
+            description: 'Filter by status: DRAFT, SENT, VIEWED, NEGOTIATION, ACCEPTED, REJECTED, EXPIRED, CANCELLED, CONVERTED',
+          },
+          limit: { type: Type.INTEGER, description: 'Max quotations to return (1-25)' },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z
+        .object({
+          q: z.string().trim().max(120).optional(),
+          status: z.string().trim().optional(),
+          limit: limitSchema,
+        })
+        .parse(args || {});
+
+      const result = await quotationService.listQuotations({
+        workspaceId: ctx.workspace.id,
+        query: {
+          q: parsed.q || undefined,
+          status: parsed.status || undefined,
+          sortBy: 'createdAt',
+          sortOrder: 'desc',
+          page: 1,
+          limit: parsed.limit,
+        },
+      });
+
+      return {
+        total: result.pagination.total,
+        quotations: result.items.map((q) => ({
+          id: q.id,
+          quotationNumber: q.quotationNumber,
+          title: q.title,
+          status: q.status,
+          customerName: q.customerNameSnapshot,
+          currency: q.currency,
+          grandTotal: q.grandTotal,
+          issueDate: q.issueDate,
+          validUntil: q.validUntil,
+        })),
+      };
+    },
+  },
+  {
+    name: 'list_quotation_documents',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'list_quotation_documents',
+      description: 'List previously generated PDF documents for a specific quotation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z.object({ quotationId: z.string().uuid() }).parse(args || {});
+      const docs = await quotationDocumentService.listDocuments({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return {
+        quotationId: parsed.quotationId,
+        note: 'PDFs are generated dynamically on demand and are not permanently stored on the server.',
+        documents: docs.map((d) => ({
+          id: d.id,
+          documentVersion: d.documentVersion,
+          templateId: d.templateId,
+          templateName: d.templateName || 'Workspace Default',
+          generatedBy: d.generator?.name || null,
+          createdAt: d.createdAt,
         })),
       };
     },

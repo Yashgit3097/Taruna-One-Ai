@@ -8,6 +8,7 @@ import { Card } from '../../../components/ui/Card.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { useCurrentUser } from '../../auth/hooks/useAuth.js';
 import { QuotationActivityTimeline } from '../components/QuotationActivityTimeline.jsx';
+import { QuotationDocumentsCard } from '../components/QuotationDocumentsCard.jsx';
 import { QuotationStatusBadge } from '../components/QuotationStatusBadge.jsx';
 import { QuotationTotals } from '../components/QuotationTotals.jsx';
 import { QuotationVersionHistory } from '../components/QuotationVersionHistory.jsx';
@@ -30,6 +31,7 @@ export function QuotationDetailsPage() {
 
   const canUpdate = permissions.includes('quotations.update');
   const canDelete = permissions.includes('quotations.delete');
+  const canManageTemplates = permissions.includes('quotations.templates.manage');
 
   const { data, isLoading, error } = useQuotationDetails(workspaceId, quotationId);
   const { data: activitiesData } = useQuotationActivities(workspaceId, quotationId);
@@ -283,8 +285,8 @@ export function QuotationDetailsPage() {
           <QuotationActivityTimeline activities={activities} />
         </div>
 
-        {/* Right Column: Totals */}
-        <div className="lg:col-span-1">
+        {/* Right Column: Totals & PDF Documents */}
+        <div className="space-y-6 lg:col-span-1">
           <QuotationTotals
             currency={q.currency}
             totals={{
@@ -296,6 +298,11 @@ export function QuotationDetailsPage() {
               taxAmount: Number(q.taxAmount || 0),
               grandTotal: Number(q.grandTotal || 0),
             }}
+          />
+          <QuotationDocumentsCard
+            workspaceId={workspaceId}
+            quotationId={q.id}
+            canManageTemplates={canManageTemplates}
           />
         </div>
       </div>

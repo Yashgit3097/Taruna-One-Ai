@@ -66,4 +66,41 @@ export const quotationService = {
     });
     return res.data.templates;
   },
+
+  async createTemplate(workspaceId, payload) {
+    const res = await apiClient.post('/quotation-templates', payload, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+    return res.data.template;
+  },
+
+  async updateTemplate(workspaceId, templateId, payload) {
+    const res = await apiClient.patch(`/quotation-templates/${templateId}`, payload, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+    return res.data.template;
+  },
+
+  async deleteTemplate(workspaceId, templateId) {
+    await apiClient.delete(`/quotation-templates/${templateId}`, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+  },
+
+  async listDocuments(workspaceId, quotationId) {
+    const res = await apiClient.get(`/quotations/${quotationId}/documents`, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+    return res.data.documents;
+  },
+
+  async fetchPdfBlob(workspaceId, quotationId, { templateId = null, mode = 'attachment' } = {}) {
+    const query = buildQuery({
+      templateId: templateId || undefined,
+      mode,
+    });
+    return apiClient.getBlob(`/quotations/${quotationId}/pdf${query}`, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+  },
 };

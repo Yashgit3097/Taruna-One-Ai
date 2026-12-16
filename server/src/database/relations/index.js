@@ -11,6 +11,7 @@ import {
   passwordResetTokens,
   quotationActivities,
   quotationCounters,
+  quotationDocuments,
   quotationItems,
   quotations,
   quotationTemplates,
@@ -272,5 +273,24 @@ export const quotationCountersRelations = relations(quotationCounters, ({ one })
   workspace: one(workspaces, {
     fields: [quotationCounters.workspaceId],
     references: [workspaces.id],
+  }),
+}));
+
+export const quotationDocumentsRelations = relations(quotationDocuments, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationDocuments.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationDocuments.quotationId],
+    references: [quotations.id],
+  }),
+  template: one(quotationTemplates, {
+    fields: [quotationDocuments.templateId],
+    references: [quotationTemplates.id],
+  }),
+  generator: one(users, {
+    fields: [quotationDocuments.generatedBy],
+    references: [users.id],
   }),
 }));

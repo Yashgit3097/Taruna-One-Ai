@@ -63,8 +63,44 @@ async function request(path, options = {}) {
   return payload;
 }
 
+async function requestBlob(path, options = {}) {
+  const { headers: customHeaders, ...rest } = options;
+  const url = `${clientEnv.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+
+  const response = await fetch(url, {
+    ...rest,
+    method: 'GET',
+    headers: {
+      Accept: 'application/pdf, application/json',
+      ...customHeaders,
+    },
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || '';
+    const payload = contentType.includes('application/json') ? await response.json() : null;
+    const errObj = payload?.error || {};
+    throw new ApiError(
+      errObj.message || `Request failed with status ${response.status}`,
+      response.status,
+      errObj.code || 'API_ERROR',
+      errObj.details
+    );
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/i);
+  return {
+    blob,
+    fileName: match ? match[1] : 'quotation.pdf',
+  };
+}
+
 export const apiClient = {
   get: (path, options) => request(path, { ...options, method: 'GET' }),
+  getBlob: (path, options) => requestBlob(path, options),
   post: (path, body, options) => request(path, { ...options, method: 'POST', body }),
   patch: (path, body, options) => request(path, { ...options, method: 'PATCH', body }),
   put: (path, body, options) => request(path, { ...options, method: 'PUT', body }),

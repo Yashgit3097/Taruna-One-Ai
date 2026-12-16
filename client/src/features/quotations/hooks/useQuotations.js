@@ -7,6 +7,7 @@ export const quotationKeys = {
   detail: (workspaceId, quotationId) => ['quotations', workspaceId, 'detail', quotationId],
   activities: (workspaceId, quotationId) => ['quotations', workspaceId, 'activities', quotationId],
   versions: (workspaceId, quotationId) => ['quotations', workspaceId, 'versions', quotationId],
+  documents: (workspaceId, quotationId) => ['quotations', workspaceId, 'documents', quotationId],
   templates: (workspaceId) => ['quotation-templates', workspaceId],
 };
 
@@ -81,6 +82,57 @@ export function useDeleteQuotation(workspaceId) {
     mutationFn: (quotationId) => quotationService.remove(workspaceId, quotationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: quotationKeys.all(workspaceId) });
+    },
+  });
+}
+
+export function useQuotationDocuments(workspaceId, quotationId) {
+  return useQuery({
+    queryKey: quotationKeys.documents(workspaceId, quotationId),
+    queryFn: () => quotationService.listDocuments(workspaceId, quotationId),
+    enabled: Boolean(workspaceId && quotationId),
+  });
+}
+
+export function useFetchQuotationPdf(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ templateId = null, mode = 'attachment' } = {}) =>
+      quotationService.fetchPdfBlob(workspaceId, quotationId, { templateId, mode }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.documents(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useCreateQuotationTemplate(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => quotationService.createTemplate(workspaceId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
+    },
+  });
+}
+
+export function useUpdateQuotationTemplate(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ templateId, payload }) =>
+      quotationService.updateTemplate(workspaceId, templateId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
+    },
+  });
+}
+
+export function useDeleteQuotationTemplate(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (templateId) => quotationService.deleteTemplate(workspaceId, templateId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
     },
   });
 }

@@ -15,6 +15,9 @@ logs/
 *.log
 npm-debug.log*
 
+# Private server storage (generated PDFs)
+server/storage/
+
 # OS & Editor
 .DS_Store
 Thumbs.db

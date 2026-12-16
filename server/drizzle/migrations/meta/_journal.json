@@ -36,6 +36,20 @@
       "when": 1797420060059,
       "tag": "0004_brave_omega_flight",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797422160686,
+      "tag": "0005_familiar_multiple_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797423041945,
+      "tag": "0006_large_quasimodo",
+      "breakpoints": true
     }
   ]
 }

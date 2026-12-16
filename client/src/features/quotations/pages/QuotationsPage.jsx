@@ -107,6 +107,12 @@ export function QuotationsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link to={`/w/${workspaceId}/quotations/templates`}>
+            <Button variant="secondary" size="sm">
+              <FileText className="h-4 w-4" />
+              Templates
+            </Button>
+          </Link>
           <Button
             variant="secondary"
             size="sm"
