@@ -1,0 +1,96 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useSearchParams } from 'react-router-dom';
+import { Spinner } from '../components/feedback/Spinner.jsx';
+import { WorkspaceShell } from '../components/layout/WorkspaceShell.jsx';
+import { useCurrentUser } from '../features/auth/hooks/useAuth.js';
+import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.jsx';
+import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
+import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
+import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
+import { WorkspaceOverviewPage } from '../features/dashboard/pages/WorkspaceOverviewPage.jsx';
+import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage.jsx';
+import { NotFoundPage } from '../features/workspaces/pages/NotFoundPage.jsx';
+import { OnboardingPage } from '../features/workspaces/pages/OnboardingPage.jsx';
+import { TeamMembersPage } from '../features/workspaces/pages/TeamMembersPage.jsx';
+import { WorkspaceEntryPage } from '../features/workspaces/pages/WorkspaceEntryPage.jsx';
+import { WorkspaceSelectorPage } from '../features/workspaces/pages/WorkspaceSelectorPage.jsx';
+import { WorkspaceSettingsPage } from '../features/workspaces/pages/WorkspaceSettingsPage.jsx';
+
+function ProtectedRoute() {
+  const { data: user, isLoading } = useCurrentUser();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Spinner label="Checking session..." />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function getSafeRedirect(redirectParam) {
+  if (!redirectParam || !redirectParam.startsWith('/') || redirectParam.startsWith('//')) {
+    return '/';
+  }
+  return redirectParam;
+}
+
+function PublicOnlyRoute() {
+  const { data: user, isLoading } = useCurrentUser();
+  const [searchParams] = useSearchParams();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Spinner label="Loading..." />
+      </div>
+    );
+  }
+
+  if (user) {
+    const target = getSafeRedirect(searchParams.get('redirect'));
+    return <Navigate to={target} replace />;
+  }
+
+  return <Outlet />;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public invitation route (accessible both signed-in and signed-out) */}
+        <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+
+        {/* Public auth routes */}
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        {/* Protected routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<WorkspaceEntryPage />} />
+          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/workspaces" element={<WorkspaceSelectorPage />} />
+
+          <Route path="/w/:workspaceId" element={<WorkspaceShell />}>
+            <Route index element={<WorkspaceOverviewPage />} />
+            <Route path="members" element={<TeamMembersPage />} />
+            <Route path="settings" element={<WorkspaceSettingsPage />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
