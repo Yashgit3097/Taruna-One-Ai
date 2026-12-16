@@ -4,3 +4,8 @@ export { workspaces } from './workspaces.js';
 export { workspaceMembers } from './workspaceMembers.js';
 export { workspaceInvitations } from './workspaceInvitations.js';
 export { passwordResetTokens } from './passwordResetTokens.js';
+export { contacts } from './contacts.js';
+export { leads } from './leads.js';
+export { crmActivities } from './crmActivities.js';
+export { tasks } from './tasks.js';
+export { notifications } from './notifications.js';

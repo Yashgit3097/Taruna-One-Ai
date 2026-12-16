@@ -1,15 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
-import { Building2, Settings, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  CheckSquare,
+  Contact,
+  Kanban,
+  Plus,
+} from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Card } from '../../../components/ui/Card.jsx';
+import { formatDateTime } from '../../../utils/formatters.js';
+import { TaskFormModal } from '../../tasks/components/TaskFormModal.jsx';
+import { STATUS_META } from '../../tasks/constants/taskOptions.js';
+import { useTasks } from '../../tasks/hooks/useTasks.js';
+import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
 
 export function WorkspaceOverviewPage() {
   const { workspaceId } = useParams();
   const { workspace } = useOutletContext();
   const permissions = workspace.membership?.permissions || [];
-  const canUpdateSettings = permissions.includes('workspace.update');
+  const canReadContacts = permissions.includes('contacts.read');
+  const canReadLeads = permissions.includes('leads.read');
+  const canReadTasks = permissions.includes('tasks.read');
+  const canCreateTask = permissions.includes('tasks.create');
+  const canAssignTask = permissions.includes('tasks.assign');
+
+  const [quickTaskOpen, setQuickTaskOpen] = useState(false);
+
+  const { data: tasksData } = useTasks(
+    workspaceId,
+    canReadTasks
+      ? { includeSummary: 'true', limit: 10, sortBy: 'dueAt', sortOrder: 'asc' }
+      : {}
+  );
+  const { data: completedData } = useTasks(
+    workspaceId,
+    canReadTasks
+      ? { status: 'COMPLETED', limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }
+      : {}
+  );
+  const { data: members = [] } = useWorkspaceMembers(workspaceId);
+
+  const summary = tasksData?.summary || {
+    myOpen: 0,
+    dueToday: 0,
+    overdue: 0,
+    completedThisWeek: 0,
+  };
+  const upcomingTasks = (tasksData?.items || []).filter(
+    (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELLED'
+  );
+  const completedTasks = completedData?.items || [];
 
   return (
     <div className="space-y-6">
@@ -26,57 +70,187 @@ export function WorkspaceOverviewPage() {
             {workspace.currency}
           </p>
         </div>
+
+        {canCreateTask && (
+          <Button onClick={() => setQuickTaskOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Quick Create Task
+          </Button>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card className="p-5">
-          <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-slate-100 p-2.5 text-slate-700">
-              <Users className="h-5 w-5" />
+      {/* Task Summary Cards */}
+      {canReadTasks && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">My Open Tasks</span>
+              <CheckSquare className="h-4 w-4 text-slate-400" />
             </div>
-            <div className="flex-1">
-              <h2 className="text-base font-semibold text-slate-900">Team Members</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                View active workspace members, roles, and pending email invitations.
-              </p>
-              <div className="mt-4">
-                <Link to={`/w/${workspaceId}/members`}>
-                  <Button variant="secondary" size="sm">
-                    Manage team
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </Card>
+            <p className="mt-2 text-2xl font-semibold text-slate-900">{summary.myOpen}</p>
+          </Card>
 
-        <Card className="p-5">
-          <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-slate-100 p-2.5 text-slate-700">
-              {canUpdateSettings ? (
-                <Settings className="h-5 w-5" />
-              ) : (
-                <Building2 className="h-5 w-5" />
-              )}
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">Due Today</span>
+              <Calendar className="h-4 w-4 text-slate-400" />
             </div>
-            <div className="flex-1">
-              <h2 className="text-base font-semibold text-slate-900">Workspace Profile</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Slug: <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{workspace.slug}</code>
-              </p>
-              {canUpdateSettings && (
+            <p className="mt-2 text-2xl font-semibold text-slate-900">{summary.dueToday}</p>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">Overdue Tasks</span>
+              <AlertTriangle className="h-4 w-4 text-red-500" />
+            </div>
+            <p className={`mt-2 text-2xl font-semibold ${summary.overdue > 0 ? 'text-red-600' : 'text-slate-900'}`}>
+              {summary.overdue}
+            </p>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">Completed This Week</span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold text-slate-900">
+              {summary.completedThisWeek}
+            </p>
+          </Card>
+        </div>
+      )}
+
+      {/* Upcoming & Completed Tasks */}
+      {canReadTasks && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Upcoming Tasks</h2>
+              <Link
+                to={`/w/${workspaceId}/tasks`}
+                className="text-xs font-medium text-slate-700 hover:underline"
+              >
+                View all
+              </Link>
+            </div>
+            {upcomingTasks.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">No upcoming open tasks.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-slate-200">
+                {upcomingTasks.slice(0, 5).map((t) => (
+                  <Link
+                    key={t.id}
+                    to={`/w/${workspaceId}/tasks/${t.id}`}
+                    className="flex items-center justify-between py-2.5 hover:bg-slate-50 -mx-2 px-2 rounded-lg"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">{t.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {t.dueAt ? formatDateTime(t.dueAt) : 'No due date'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {t.isOverdue && <Badge tone="danger">Overdue</Badge>}
+                      <Badge tone={STATUS_META[t.status]?.tone || 'neutral'}>
+                        {STATUS_META[t.status]?.label || t.status}
+                      </Badge>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Recent Completed Tasks</h2>
+              <Link
+                to={`/w/${workspaceId}/calendar`}
+                className="text-xs font-medium text-slate-700 hover:underline"
+              >
+                Open calendar
+              </Link>
+            </div>
+            {completedTasks.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">No completed tasks yet.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-slate-200">
+                {completedTasks.map((t) => (
+                  <Link
+                    key={t.id}
+                    to={`/w/${workspaceId}/tasks/${t.id}`}
+                    className="block py-2.5 hover:bg-slate-50 -mx-2 px-2 rounded-lg"
+                  >
+                    <p className="truncate text-sm font-medium text-slate-700 line-through">
+                      {t.title}
+                    </p>
+                    {t.completionNote && (
+                      <p className="mt-0.5 truncate text-xs text-slate-500">{t.completionNote}</p>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* Quick Links */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {canReadContacts && (
+          <Card className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-slate-100 p-2.5 text-slate-700">
+                <Contact className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-base font-semibold text-slate-900">Contacts</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Organize client people, companies, and follow-up history.
+                </p>
                 <div className="mt-4">
-                  <Link to={`/w/${workspaceId}/settings`}>
+                  <Link to={`/w/${workspaceId}/contacts`}>
                     <Button variant="secondary" size="sm">
-                      Workspace settings
+                      Open contacts
                     </Button>
                   </Link>
                 </div>
-              )}
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        )}
+
+        {canReadLeads && (
+          <Card className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-slate-100 p-2.5 text-slate-700">
+                <Kanban className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-base font-semibold text-slate-900">Leads Pipeline</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Track sales opportunities across stages from New to Won.
+                </p>
+                <div className="mt-4">
+                  <Link to={`/w/${workspaceId}/leads`}>
+                    <Button variant="secondary" size="sm">
+                      Open leads
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
+
+      <TaskFormModal
+        open={quickTaskOpen}
+        onClose={() => setQuickTaskOpen(false)}
+        workspaceId={workspaceId}
+        members={members}
+        canAssign={canAssignTask}
+      />
     </div>
   );
 }

@@ -2,10 +2,13 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { pool, testDatabaseConnection } from './database/db.js';
 import { logger } from './common/logger/logger.js';
+import { startReminderScheduler } from './modules/notifications/services/reminderScheduler.js';
 
 async function startServer() {
   await testDatabaseConnection();
   logger.info('PostgreSQL connection verified');
+
+  const stopScheduler = startReminderScheduler(30_000);
 
   const server = app.listen(env.PORT, () => {
     logger.info(`TARUNA ONE AI server listening on http://localhost:${env.PORT}`, {
@@ -15,6 +18,7 @@ async function startServer() {
 
   const shutdown = async (signal) => {
     logger.info(`Received ${signal}, shutting down gracefully...`);
+    stopScheduler();
     server.close(async () => {
       await pool.end();
       process.exit(0);

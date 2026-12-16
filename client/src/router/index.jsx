@@ -8,6 +8,14 @@ import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
 import { WorkspaceOverviewPage } from '../features/dashboard/pages/WorkspaceOverviewPage.jsx';
+import { ContactDetailPage } from '../features/contacts/pages/ContactDetailPage.jsx';
+import { ContactsPage } from '../features/contacts/pages/ContactsPage.jsx';
+import { LeadDetailPage } from '../features/leads/pages/LeadDetailPage.jsx';
+import { LeadsPage } from '../features/leads/pages/LeadsPage.jsx';
+import { NotificationsPage } from '../features/notifications/pages/NotificationsPage.jsx';
+import { CalendarPage } from '../features/tasks/pages/CalendarPage.jsx';
+import { TaskDetailPage } from '../features/tasks/pages/TaskDetailPage.jsx';
+import { TasksPage } from '../features/tasks/pages/TasksPage.jsx';
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage.jsx';
 import { NotFoundPage } from '../features/workspaces/pages/NotFoundPage.jsx';
 import { OnboardingPage } from '../features/workspaces/pages/OnboardingPage.jsx';
@@ -84,6 +92,14 @@ export function AppRouter() {
 
           <Route path="/w/:workspaceId" element={<WorkspaceShell />}>
             <Route index element={<WorkspaceOverviewPage />} />
+            <Route path="contacts" element={<ContactsPage />} />
+            <Route path="contacts/:contactId" element={<ContactDetailPage />} />
+            <Route path="leads" element={<LeadsPage />} />
+            <Route path="leads/:leadId" element={<LeadDetailPage />} />
+            <Route path="tasks" element={<TasksPage />} />
+            <Route path="tasks/:taskId" element={<TaskDetailPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="members" element={<TeamMembersPage />} />
             <Route path="settings" element={<WorkspaceSettingsPage />} />
           </Route>

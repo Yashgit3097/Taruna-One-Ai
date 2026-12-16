@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import {
   Building2,
+  Calendar,
+  CheckSquare,
   ChevronDown,
+  Contact,
+  Kanban,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,6 +19,7 @@ import { Alert } from '../feedback/Alert.jsx';
 import { Badge } from '../ui/Badge.jsx';
 import { Button } from '../ui/Button.jsx';
 import { useCurrentUser, useLogoutMutation } from '../../features/auth/hooks/useAuth.js';
+import { NotificationBell } from '../../features/notifications/components/NotificationBell.jsx';
 import { useWorkspace } from '../../features/workspaces/hooks/useWorkspaces.js';
 
 export function WorkspaceShell() {
@@ -59,9 +64,24 @@ export function WorkspaceShell() {
 
   const permissions = workspace.membership?.permissions || [];
   const canUpdateSettings = permissions.includes('workspace.update');
+  const canReadContacts = permissions.includes('contacts.read');
+  const canReadLeads = permissions.includes('leads.read');
+  const canReadTasks = permissions.includes('tasks.read');
 
   const navItems = [
-    { to: `/w/${workspaceId}`, label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: `/w/${workspaceId}`, label: 'Dashboard', icon: LayoutDashboard, end: true },
+    ...(canReadContacts
+      ? [{ to: `/w/${workspaceId}/contacts`, label: 'Contacts', icon: Contact }]
+      : []),
+    ...(canReadLeads
+      ? [{ to: `/w/${workspaceId}/leads`, label: 'Leads', icon: Kanban }]
+      : []),
+    ...(canReadTasks
+      ? [
+          { to: `/w/${workspaceId}/tasks`, label: 'Tasks', icon: CheckSquare },
+          { to: `/w/${workspaceId}/calendar`, label: 'Calendar', icon: Calendar },
+        ]
+      : []),
     { to: `/w/${workspaceId}/members`, label: 'Team Members', icon: Users },
     ...(canUpdateSettings
       ? [{ to: `/w/${workspaceId}/settings`, label: 'Settings', icon: Settings }]
@@ -136,8 +156,12 @@ export function WorkspaceShell() {
             </div>
           </div>
 
-          {/* Account Menu */}
-          <div className="relative">
+          {/* Notifications & Account Menu */}
+          <div className="flex items-center gap-2.5">
+            {permissions.includes('notifications.read') && (
+              <NotificationBell workspaceId={workspaceId} />
+            )}
+            <div className="relative">
             <button
               type="button"
               onClick={() => setAccountMenuOpen(!accountMenuOpen)}
@@ -179,6 +203,7 @@ export function WorkspaceShell() {
               </div>
             )}
           </div>
+          </div>
         </header>
 
         {/* Mobile Nav */}
@@ -215,7 +240,7 @@ export function WorkspaceShell() {
           </nav>
         )}
 
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
           <Outlet context={{ workspace }} />
         </main>
       </div>
