@@ -7,12 +7,17 @@ import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.js
 import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
+import { AIWorkspacePage } from '../features/ai/pages/AIWorkspacePage.jsx';
 import { WorkspaceOverviewPage } from '../features/dashboard/pages/WorkspaceOverviewPage.jsx';
 import { ContactDetailPage } from '../features/contacts/pages/ContactDetailPage.jsx';
 import { ContactsPage } from '../features/contacts/pages/ContactsPage.jsx';
 import { LeadDetailPage } from '../features/leads/pages/LeadDetailPage.jsx';
 import { LeadsPage } from '../features/leads/pages/LeadsPage.jsx';
 import { NotificationsPage } from '../features/notifications/pages/NotificationsPage.jsx';
+import { CreateQuotationPage } from '../features/quotations/pages/CreateQuotationPage.jsx';
+import { EditQuotationPage } from '../features/quotations/pages/EditQuotationPage.jsx';
+import { QuotationDetailsPage } from '../features/quotations/pages/QuotationDetailsPage.jsx';
+import { QuotationsPage } from '../features/quotations/pages/QuotationsPage.jsx';
 import { CalendarPage } from '../features/tasks/pages/CalendarPage.jsx';
 import { TaskDetailPage } from '../features/tasks/pages/TaskDetailPage.jsx';
 import { TasksPage } from '../features/tasks/pages/TasksPage.jsx';
@@ -92,10 +97,15 @@ export function AppRouter() {
 
           <Route path="/w/:workspaceId" element={<WorkspaceShell />}>
             <Route index element={<WorkspaceOverviewPage />} />
+            <Route path="assistant" element={<AIWorkspacePage />} />
             <Route path="contacts" element={<ContactsPage />} />
             <Route path="contacts/:contactId" element={<ContactDetailPage />} />
             <Route path="leads" element={<LeadsPage />} />
             <Route path="leads/:leadId" element={<LeadDetailPage />} />
+            <Route path="quotations" element={<QuotationsPage />} />
+            <Route path="quotations/new" element={<CreateQuotationPage />} />
+            <Route path="quotations/:quotationId" element={<QuotationDetailsPage />} />
+            <Route path="quotations/:quotationId/edit" element={<EditQuotationPage />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="tasks/:taskId" element={<TaskDetailPage />} />
             <Route path="calendar" element={<CalendarPage />} />

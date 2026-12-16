@@ -1,10 +1,20 @@
 import { relations } from 'drizzle-orm';
 import {
+  aiConversations,
+  aiMessages,
+  aiPendingActions,
+  aiUsage,
   contacts,
   crmActivities,
   leads,
   notifications,
   passwordResetTokens,
+  quotationActivities,
+  quotationCounters,
+  quotationItems,
+  quotations,
+  quotationTemplates,
+  quotationVersions,
   sessions,
   tasks,
   users,
@@ -143,5 +153,124 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
   recipient: one(users, {
     fields: [notifications.recipientUserId],
     references: [users.id],
+  }),
+}));
+
+export const aiConversationsRelations = relations(aiConversations, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [aiConversations.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [aiConversations.userId],
+    references: [users.id],
+  }),
+  messages: many(aiMessages),
+  pendingActions: many(aiPendingActions),
+}));
+
+export const aiMessagesRelations = relations(aiMessages, ({ one }) => ({
+  conversation: one(aiConversations, {
+    fields: [aiMessages.conversationId],
+    references: [aiConversations.id],
+  }),
+}));
+
+export const aiPendingActionsRelations = relations(aiPendingActions, ({ one }) => ({
+  conversation: one(aiConversations, {
+    fields: [aiPendingActions.conversationId],
+    references: [aiConversations.id],
+  }),
+  workspace: one(workspaces, {
+    fields: [aiPendingActions.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [aiPendingActions.userId],
+    references: [users.id],
+  }),
+}));
+
+export const aiUsageRelations = relations(aiUsage, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [aiUsage.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [aiUsage.userId],
+    references: [users.id],
+  }),
+}));
+
+export const quotationsRelations = relations(quotations, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [quotations.workspaceId],
+    references: [workspaces.id],
+  }),
+  contact: one(contacts, {
+    fields: [quotations.contactId],
+    references: [contacts.id],
+  }),
+  lead: one(leads, {
+    fields: [quotations.leadId],
+    references: [leads.id],
+  }),
+  creator: one(users, {
+    fields: [quotations.createdBy],
+    references: [users.id],
+  }),
+  assignee: one(users, {
+    fields: [quotations.assignedTo],
+    references: [users.id],
+  }),
+  items: many(quotationItems),
+  versions: many(quotationVersions),
+  activities: many(quotationActivities),
+}));
+
+export const quotationItemsRelations = relations(quotationItems, ({ one }) => ({
+  quotation: one(quotations, {
+    fields: [quotationItems.quotationId],
+    references: [quotations.id],
+  }),
+}));
+
+export const quotationVersionsRelations = relations(quotationVersions, ({ one }) => ({
+  quotation: one(quotations, {
+    fields: [quotationVersions.quotationId],
+    references: [quotations.id],
+  }),
+  creator: one(users, {
+    fields: [quotationVersions.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationActivitiesRelations = relations(quotationActivities, ({ one }) => ({
+  quotation: one(quotations, {
+    fields: [quotationActivities.quotationId],
+    references: [quotations.id],
+  }),
+  actor: one(users, {
+    fields: [quotationActivities.performedBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationTemplatesRelations = relations(quotationTemplates, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationTemplates.workspaceId],
+    references: [workspaces.id],
+  }),
+  creator: one(users, {
+    fields: [quotationTemplates.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationCountersRelations = relations(quotationCounters, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationCounters.workspaceId],
+    references: [workspaces.id],
   }),
 }));

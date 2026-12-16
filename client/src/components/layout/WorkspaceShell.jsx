@@ -6,11 +6,13 @@ import {
   CheckSquare,
   ChevronDown,
   Contact,
+  FileText,
   Kanban,
   LayoutDashboard,
   LogOut,
   Menu,
   Settings,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -67,14 +69,22 @@ export function WorkspaceShell() {
   const canReadContacts = permissions.includes('contacts.read');
   const canReadLeads = permissions.includes('leads.read');
   const canReadTasks = permissions.includes('tasks.read');
+  const canReadQuotations = permissions.includes('quotations.read');
+  const canUseAI = permissions.includes('ai.use');
 
   const navItems = [
     { to: `/w/${workspaceId}`, label: 'Dashboard', icon: LayoutDashboard, end: true },
+    ...(canUseAI
+      ? [{ to: `/w/${workspaceId}/assistant`, label: 'AI Assistant', icon: Sparkles }]
+      : []),
     ...(canReadContacts
       ? [{ to: `/w/${workspaceId}/contacts`, label: 'Contacts', icon: Contact }]
       : []),
     ...(canReadLeads
       ? [{ to: `/w/${workspaceId}/leads`, label: 'Leads', icon: Kanban }]
+      : []),
+    ...(canReadQuotations
+      ? [{ to: `/w/${workspaceId}/quotations`, label: 'Quotations', icon: FileText }]
       : []),
     ...(canReadTasks
       ? [
