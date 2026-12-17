@@ -32,6 +32,12 @@ const optionalEmail = z
 
 const optionalUuid = z.string().uuid('Invalid ID').nullable().optional().or(z.literal(''));
 
+const stageKeySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z][A-Z0-9_]{1,49}$/, 'Invalid lead stage');
+
 export const createLeadSchema = z.object({
   workspaceId: z.string().uuid().optional(),
   title: z.string().trim().min(2, 'Lead title must be at least 2 characters').max(180),
@@ -40,12 +46,13 @@ export const createLeadSchema = z.object({
   email: optionalEmail,
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   source: z.enum(LEAD_SOURCES).default('Website'),
-  status: z.enum(LEAD_STATUSES).default('NEW'),
+  status: stageKeySchema.default('NEW'),
   estimatedValue: z.coerce.number().min(0, 'Estimated value cannot be negative').max(999999999999).default(0),
   priority: z.enum(LEAD_PRIORITIES).default('MEDIUM'),
   assignedTo: optionalUuid,
   expectedClosingDate: z.string().datetime({ offset: true }).nullable().optional().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()).or(z.literal('')),
   description: z.string().trim().max(2000).optional().or(z.literal('')),
+  customFields: z.record(z.string(), z.any()).optional(),
 });
 
 export const updateLeadSchema = createLeadSchema
@@ -56,9 +63,7 @@ export const updateLeadSchema = createLeadSchema
   });
 
 export const updateLeadStatusSchema = z.object({
-  status: z.enum(LEAD_STATUSES, {
-    error: 'Invalid lead stage',
-  }),
+  status: stageKeySchema,
 });
 
 export const leadIdParamSchema = z.object({
@@ -68,10 +73,12 @@ export const leadIdParamSchema = z.object({
 export const listLeadsQuerySchema = z.object({
   workspaceId: z.string().uuid().optional(),
   q: z.string().trim().max(120).optional(),
-  status: z.enum(LEAD_STATUSES).optional(),
+  status: stageKeySchema.optional(),
   priority: z.enum(LEAD_PRIORITIES).optional(),
   source: z.enum(LEAD_SOURCES).optional(),
   assignedTo: z.string().uuid().optional(),
+  cfKey: z.string().trim().max(80).optional(),
+  cfValue: z.string().trim().max(200).optional(),
   sortBy: z.enum(['createdAt', 'updatedAt', 'estimatedValue', 'expectedClosingDate', 'title']).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).default(1),

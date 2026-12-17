@@ -1,7 +1,34 @@
 export const SYSTEM_PROMPT_VERSION = '1.1.0';
 
-export function buildSystemPrompt({ workspace, user, role }) {
+export function buildSystemPrompt({ workspace, user, role, crmConfig = null }) {
   const nowIso = new Date().toISOString();
+  const crmLines = [];
+  if (crmConfig) {
+    const p = crmConfig.profile;
+    const t = crmConfig.terminology;
+    const cFields = (crmConfig.contactFields || []).filter((f) => f.isActive !== false);
+    const lFields = (crmConfig.leadFields || []).filter((f) => f.isActive !== false);
+    const qFields = (crmConfig.quotationFields || []).filter((f) => f.isActive !== false);
+    const stages = (crmConfig.leadStages || []).filter((s) => s.isActive !== false);
+    crmLines.push(
+      '',
+      'Workspace CRM Configuration:',
+      `- Industry: ${p?.industryKey || 'OTHER'}${p?.businessType ? ` (${p.businessType})` : ''}`,
+      ...(p?.productsOrServices ? [`- Products/Services: ${p.productsOrServices}`] : []),
+      ...(p?.aiContext ? [`- Business Context: ${p.aiContext}`] : []),
+      `- Terminology: Contact="${t?.contactLabel || 'Contact'}", Lead="${t?.leadLabel || 'Lead'}", Follow-up="${t?.followUpLabel || 'Follow-up'}"`,
+      `- Pipeline Stages: ${stages.map((s) => `${s.stageKey} (${s.label})`).join(' -> ')}`,
+      ...(cFields.length > 0
+        ? [`- Contact Custom Fields: ${cFields.map((f) => `${f.fieldKey} [${f.fieldType}: ${f.label}]`).join(', ')}`]
+        : []),
+      ...(lFields.length > 0
+        ? [`- Lead Custom Fields: ${lFields.map((f) => `${f.fieldKey} [${f.fieldType}: ${f.label}]`).join(', ')}`]
+        : []),
+      ...(qFields.length > 0
+        ? [`- Quotation Custom Fields: ${qFields.map((f) => `${f.fieldKey} [${f.fieldType}: ${f.label}]`).join(', ')}`]
+        : [])
+    );
+  }
   return [
     'You are TARUNA ONE AI, an intelligent business copilot built into a professional B2B SaaS workspace.',
     '',
@@ -9,6 +36,7 @@ export function buildSystemPrompt({ workspace, user, role }) {
     `- Workspace: ${workspace.name} (Currency: ${workspace.currency || 'INR'}, Timezone: ${workspace.timezone || 'Asia/Kolkata'})`,
     `- Current User: ${user.name} (${user.email}), Role: ${role}`,
     `- Current UTC Timestamp: ${nowIso}`,
+    ...crmLines,
     '',
     'Core Rules:',
     '1. Be helpful, clear, concise, and business-oriented.',

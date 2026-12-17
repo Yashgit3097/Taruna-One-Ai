@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 import { workspaces } from './workspaces.js';
 
@@ -25,6 +25,7 @@ export const contacts = pgTable(
     postalCode: varchar('postal_code', { length: 30 }),
     description: text('description'),
     tags: text('tags').array().notNull().default([]),
+    customFields: jsonb('custom_fields').notNull().default({}),
     assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
     createdBy: uuid('created_by')
       .notNull()

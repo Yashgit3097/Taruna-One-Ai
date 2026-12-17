@@ -24,7 +24,11 @@ import {
   sessions,
   tasks,
   users,
+  workspaceActivityTypes,
+  workspaceCrmFields,
+  workspaceCrmProfiles,
   workspaceInvitations,
+  workspaceLeadStages,
   workspaceMembers,
   workspaces,
 } from '../schema/index.js';
@@ -368,5 +372,33 @@ export const quotationEmailLogsRelations = relations(quotationEmailLogs, ({ one 
   sender: one(users, {
     fields: [quotationEmailLogs.sentBy],
     references: [users.id],
+  }),
+}));
+
+export const workspaceCrmProfilesRelations = relations(workspaceCrmProfiles, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceCrmProfiles.workspaceId],
+    references: [workspaces.id],
+  }),
+}));
+
+export const workspaceCrmFieldsRelations = relations(workspaceCrmFields, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceCrmFields.workspaceId],
+    references: [workspaces.id],
+  }),
+}));
+
+export const workspaceLeadStagesRelations = relations(workspaceLeadStages, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceLeadStages.workspaceId],
+    references: [workspaces.id],
+  }),
+}));
+
+export const workspaceActivityTypesRelations = relations(workspaceActivityTypes, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceActivityTypes.workspaceId],
+    references: [workspaces.id],
   }),
 }));

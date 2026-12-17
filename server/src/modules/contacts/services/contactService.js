@@ -2,6 +2,8 @@ import { db } from '../../../database/db.js';
 import { MEMBER_STATUS, PERMISSIONS } from '../../../common/auth/permissions.js';
 import { BadRequestError, NotFoundError } from '../../../common/errors/AppError.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
+import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
+import { customFieldValidationService } from '../../crmConfig/services/customFieldValidationService.js';
 import { taskRepository } from '../../tasks/repositories/taskRepository.js';
 import { assertWorkspaceAccess } from '../../workspaces/middleware/requireWorkspaceContext.js';
 import { workspaceRepository } from '../../workspaces/repositories/workspaceRepository.js';
@@ -29,7 +31,16 @@ async function validateWorkspaceAssignee(workspaceId, assignedTo) {
 
 export const contactService = {
   async createContact({ workspaceId, actorUser, payload }) {
-    const assigneeId = await validateWorkspaceAssignee(workspaceId, payload.assignedTo);
+    const [assigneeId, fieldDefs] = await Promise.all([
+      validateWorkspaceAssignee(workspaceId, payload.assignedTo),
+      crmConfigRepository.listFields(workspaceId, { entityType: 'CONTACT' }),
+    ]);
+
+    const customFields = customFieldValidationService.validateAndMerge({
+      fieldDefinitions: fieldDefs,
+      incomingValues: payload.customFields || {},
+      mode: 'create',
+    });
 
     const created = await db.transaction(async (tx) => {
       const contact = await contactRepository.create(
@@ -51,6 +62,7 @@ export const contactService = {
           postalCode: cleanOptional(payload.postalCode) ?? null,
           description: cleanOptional(payload.description) ?? null,
           tags: payload.tags || [],
+          customFields,
           assignedTo: assigneeId,
           createdBy: actorUser.id,
         },
@@ -169,6 +181,17 @@ export const contactService = {
     if (payload.postalCode !== undefined) patch.postalCode = cleanOptional(payload.postalCode);
     if (payload.description !== undefined) patch.description = cleanOptional(payload.description);
     if (payload.tags !== undefined) patch.tags = payload.tags;
+    if (payload.customFields !== undefined) {
+      const fieldDefs = await crmConfigRepository.listFields(existing.workspaceId, {
+        entityType: 'CONTACT',
+      });
+      patch.customFields = customFieldValidationService.validateAndMerge({
+        fieldDefinitions: fieldDefs,
+        incomingValues: payload.customFields,
+        existingValues: existing.customFields || {},
+        mode: 'update',
+      });
+    }
     if (payload.assignedTo !== undefined) {
       patch.assignedTo = await validateWorkspaceAssignee(existing.workspaceId, payload.assignedTo);
     }

@@ -5,6 +5,8 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { Input } from '../../../components/ui/Input.jsx';
 import { Select } from '../../../components/ui/Select.jsx';
 import { useContacts } from '../../contacts/hooks/useContacts.js';
+import { DynamicFieldForm } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { LEAD_PRIORITIES, LEAD_SOURCES, LEAD_STATUSES } from '../constants/leadOptions.js';
 import { useCreateLeadMutation, useUpdateLeadMutation } from '../hooks/useLeads.js';
 
@@ -29,6 +31,7 @@ function toFormState(lead) {
     assignedTo: lead?.assignedTo || '',
     expectedClosingDate: toDateInput(lead?.expectedClosingDate),
     description: lead?.description || '',
+    customFields: lead?.customFields || {},
   };
 }
 
@@ -70,7 +73,11 @@ function LeadFormModalContent({
   const activeMutation = isEdit ? updateMutation : createMutation;
 
   const { data: contactsData } = useContacts(workspaceId, { limit: 100 });
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
   const contacts = contactsData?.items || [];
+  const stageOptions =
+    crmConfig?.leadStages?.filter((s) => s.isActive !== false) ||
+    LEAD_STATUSES.map((s) => ({ stageKey: s, label: s }));
 
   const [form, setForm] = useState(() => toFormState(lead));
   const [errors, setErrors] = useState({});
@@ -105,6 +112,7 @@ function LeadFormModalContent({
       ...(canAssign ? { assignedTo: form.assignedTo || null } : {}),
       expectedClosingDate: form.expectedClosingDate || null,
       description: form.description.trim(),
+      customFields: form.customFields || {},
     };
 
     try {
@@ -211,9 +219,9 @@ function LeadFormModalContent({
                 value={form.status}
                 onChange={(e) => setField('status', e.target.value)}
               >
-                {LEAD_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
+                {stageOptions.map((s) => (
+                  <option key={s.stageKey} value={s.stageKey}>
+                    {s.label}
                   </option>
                 ))}
               </Select>
@@ -294,6 +302,14 @@ function LeadFormModalContent({
                 className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200"
               />
             </div>
+
+            <DynamicFieldForm
+              fields={crmConfig?.leadFields || []}
+              values={form.customFields || {}}
+              onChange={(next) => setField('customFields', next)}
+              errors={activeMutation.error?.details || {}}
+              disabled={activeMutation.isPending}
+            />
           </div>
 
           <div className="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">

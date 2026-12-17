@@ -64,6 +64,20 @@
       "when": 1797491512951,
       "tag": "0008_minor_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797498026006,
+      "tag": "0009_friendly_echo",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797502987977,
+      "tag": "0010_noisy_typhoid_mary",
+      "breakpoints": true
     }
   ]
 }

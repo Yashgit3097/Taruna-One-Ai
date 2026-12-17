@@ -2,6 +2,7 @@ import { db } from '../../../database/db.js';
 import { PERMISSIONS } from '../../../common/auth/permissions.js';
 import { NotFoundError } from '../../../common/errors/AppError.js';
 import { assertWorkspaceAccess } from '../../workspaces/middleware/requireWorkspaceContext.js';
+import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
 import { quotationActivityRepository } from '../repositories/quotationActivityRepository.js';
 import { quotationDocumentRepository } from '../repositories/quotationDocumentRepository.js';
 import { quotationItemRepository } from '../repositories/quotationItemRepository.js';
@@ -37,7 +38,13 @@ export const quotationDocumentService = {
       headerWorkspaceId,
     });
 
-    const items = await quotationItemRepository.listForQuotation(quotationId);
+    const [items, quotationFields] = await Promise.all([
+      quotationItemRepository.listForQuotation(quotationId),
+      crmConfigRepository.listFields(quotation.workspaceId, {
+        entityType: 'QUOTATION',
+        activeOnly: true,
+      }),
+    ]);
 
     let template = null;
     const targetTemplateId = templateId || quotation.templateId || null;
@@ -56,6 +63,7 @@ export const quotationDocumentService = {
       items,
       workspace: access.workspace,
       template,
+      quotationFields,
     });
 
     const fileName = sanitizeFileName(`${quotation.quotationNumber}.pdf`);

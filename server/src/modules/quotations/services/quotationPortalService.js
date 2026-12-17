@@ -3,6 +3,7 @@ import { db } from '../../../database/db.js';
 import { notifications, quotations } from '../../../database/schema/index.js';
 import { hashToken } from '../../../common/auth/crypto.js';
 import { AppError, BadRequestError, ConflictError, NotFoundError } from '../../../common/errors/AppError.js';
+import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
 import { quotationActivityRepository } from '../repositories/quotationActivityRepository.js';
 import { quotationItemRepository } from '../repositories/quotationItemRepository.js';
 import { quotationLifecycleRepository } from '../repositories/quotationLifecycleRepository.js';
@@ -88,7 +89,16 @@ async function resolveValidLink(rawToken) {
   return { link, quotation, workspace };
 }
 
-function sanitizePublicPayload({ quotation, items, workspace, template, acceptance, rejection, negotiations }) {
+function sanitizePublicPayload({
+  quotation,
+  items,
+  workspace,
+  template,
+  quotationFields = [],
+  acceptance,
+  rejection,
+  negotiations,
+}) {
   return {
     quotation: {
       quotationNumber: quotation.quotationNumber,
@@ -110,6 +120,7 @@ function sanitizePublicPayload({ quotation, items, workspace, template, acceptan
       grandTotal: quotation.grandTotal,
       notes: quotation.notes,
       termsAndConditions: quotation.termsAndConditions,
+      customFields: quotation.customFields || {},
       sentAt: quotation.sentAt,
       viewedAt: quotation.viewedAt,
       acceptedAt: quotation.acceptedAt,
@@ -164,6 +175,13 @@ function sanitizePublicPayload({ quotation, items, workspace, template, acceptan
       submittedAt: n.submittedAt,
       resolvedAt: n.resolvedAt,
     })),
+    quotationFields: quotationFields
+      .filter((f) => f.isActive !== false && f.visibleInDetails !== false)
+      .map((f) => ({
+        fieldKey: f.fieldKey,
+        label: f.label,
+        fieldType: f.fieldType,
+      })),
   };
 }
 
@@ -227,9 +245,13 @@ export const quotationPortalService = {
       }
     }
 
-    const [items, templates, acceptance, rejection, negotiations] = await Promise.all([
+    const [items, templates, quotationFields, acceptance, rejection, negotiations] = await Promise.all([
       quotationItemRepository.listForQuotation(quotation.id),
       quotationTemplateRepository.listForWorkspace(quotation.workspaceId),
+      crmConfigRepository.listFields(quotation.workspaceId, {
+        entityType: 'QUOTATION',
+        activeOnly: true,
+      }),
       quotationLifecycleRepository.findAcceptanceByQuotation({
         workspaceId: quotation.workspaceId,
         quotationId: quotation.id,
@@ -256,6 +278,7 @@ export const quotationPortalService = {
       items,
       workspace,
       template,
+      quotationFields,
       acceptance,
       rejection,
       negotiations,
@@ -264,9 +287,13 @@ export const quotationPortalService = {
 
   async renderPublicPdf(rawToken) {
     const { quotation, workspace } = await resolveValidLink(rawToken);
-    const [items, templates] = await Promise.all([
+    const [items, templates, quotationFields] = await Promise.all([
       quotationItemRepository.listForQuotation(quotation.id),
       quotationTemplateRepository.listForWorkspace(quotation.workspaceId),
+      crmConfigRepository.listFields(quotation.workspaceId, {
+        entityType: 'QUOTATION',
+        activeOnly: true,
+      }),
     ]);
     const template =
       (quotation.templateId
@@ -280,6 +307,7 @@ export const quotationPortalService = {
       items,
       workspace,
       template,
+      quotationFields,
     });
     return {
       buffer,

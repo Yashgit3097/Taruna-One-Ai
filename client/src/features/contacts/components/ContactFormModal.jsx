@@ -4,6 +4,8 @@ import { Alert } from '../../../components/feedback/Alert.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Input } from '../../../components/ui/Input.jsx';
 import { Select } from '../../../components/ui/Select.jsx';
+import { DynamicFieldForm } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { useCreateContactMutation, useUpdateContactMutation } from '../hooks/useContacts.js';
 
 function toFormState(contact) {
@@ -25,6 +27,7 @@ function toFormState(contact) {
     description: contact?.description || '',
     assignedTo: contact?.assignedTo || '',
     tagsText: (contact?.tags || []).join(', '),
+    customFields: contact?.customFields || {},
   };
 }
 
@@ -54,6 +57,7 @@ function ContactFormModalContent({ onClose, workspaceId, contact, members }) {
   const updateMutation = useUpdateContactMutation(workspaceId, contact?.id);
   const activeMutation = isEdit ? updateMutation : createMutation;
 
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
   const [form, setForm] = useState(() => toFormState(contact));
   const [errors, setErrors] = useState({});
 
@@ -94,6 +98,7 @@ function ContactFormModalContent({ onClose, workspaceId, contact, members }) {
       description: form.description.trim(),
       assignedTo: form.assignedTo || null,
       tags,
+      customFields: form.customFields || {},
     };
 
     try {
@@ -301,6 +306,14 @@ function ContactFormModalContent({ onClose, workspaceId, contact, members }) {
                 className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200"
               />
             </div>
+
+            <DynamicFieldForm
+              fields={crmConfig?.contactFields || []}
+              values={form.customFields || {}}
+              onChange={(next) => setField('customFields', next)}
+              errors={activeMutation.error?.details || {}}
+              disabled={activeMutation.isPending}
+            />
           </div>
 
           <div className="mt-6 flex justify-end gap-2 border-t border-slate-200 pt-4">

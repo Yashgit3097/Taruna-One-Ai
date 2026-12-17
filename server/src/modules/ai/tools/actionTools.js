@@ -454,6 +454,10 @@ export const actionToolDefinitions = [
           customerAddressSnapshot: { type: Type.STRING },
           notes: { type: Type.STRING },
           termsAndConditions: { type: Type.STRING },
+          customFields: {
+            type: Type.OBJECT,
+            description: 'Optional workspace-configured quotation custom fields keyed by fieldKey',
+          },
           items: {
             type: Type.ARRAY,
             items: {

@@ -9,6 +9,8 @@ import { Select } from '../../../components/ui/Select.jsx';
 import { useContacts } from '../../contacts/hooks/useContacts.js';
 import { useLeads } from '../../leads/hooks/useLeads.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
+import { DynamicFieldForm } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { useQuotationTemplates } from '../hooks/useQuotations.js';
 import {
   calculateQuotationPreview,
@@ -43,6 +45,7 @@ function buildInitialState(initialData, workspace) {
     notes: q?.notes || '',
     termsAndConditions: q?.termsAndConditions || '',
     internalRemarks: q?.internalRemarks || '',
+    customFields: q?.customFields || {},
     items:
       items && items.length > 0
         ? items.map((it) => ({
@@ -80,6 +83,7 @@ export function QuotationEditorForm({
   const { data: leadsData } = useLeads(workspaceId, { limit: 100 });
   const { data: members = [] } = useWorkspaceMembers(workspaceId);
   const { data: templates = [] } = useQuotationTemplates(workspaceId, { activeOnly: true });
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
 
   const contacts = contactsData?.items || [];
   const leads = leadsData?.items || [];
@@ -208,6 +212,7 @@ export function QuotationEditorForm({
       notes: form.notes.trim(),
       termsAndConditions: form.termsAndConditions.trim(),
       internalRemarks: form.internalRemarks.trim(),
+      customFields: form.customFields || {},
     };
 
     await onSubmit(payload);
@@ -408,6 +413,14 @@ export function QuotationEditorForm({
                 className="block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200"
               />
             </div>
+
+            <DynamicFieldForm
+              fields={crmConfig?.quotationFields || []}
+              values={form.customFields || {}}
+              onChange={(next) => setField('customFields', next)}
+              errors={serverError?.details || {}}
+              disabled={submitting}
+            />
           </Card>
         </div>
 

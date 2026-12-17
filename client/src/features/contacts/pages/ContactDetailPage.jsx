@@ -25,6 +25,8 @@ import {
   getInitials,
 } from '../../../utils/formatters.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
+import { DynamicFieldValue } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { TaskFormModal } from '../../tasks/components/TaskFormModal.jsx';
 import { STATUS_META as TASK_STATUS_META } from '../../tasks/constants/taskOptions.js';
 import { ContactFormModal } from '../components/ContactFormModal.jsx';
@@ -44,6 +46,10 @@ export function ContactDetailPage() {
 
   const { data, isLoading, error } = useContactDetail(workspaceId, contactId);
   const { data: members = [] } = useWorkspaceMembers(workspaceId);
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
+  const contactCustomFields = (crmConfig?.contactFields || []).filter(
+    (f) => f.isActive !== false && f.visibleInDetails !== false
+  );
   const addNoteMutation = useAddContactNoteMutation(workspaceId, contactId);
   const deleteMutation = useDeleteContactMutation(workspaceId);
 
@@ -257,6 +263,28 @@ export function ContactDetailPage() {
               {contact.description || 'No description added for this contact.'}
             </p>
           </Card>
+
+          {contactCustomFields.length > 0 && (
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                Business Profile Details
+              </h2>
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {contactCustomFields.map((field) => (
+                  <div key={field.fieldKey}>
+                    <dt className="text-xs text-slate-500">{field.label}</dt>
+                    <dd className="mt-0.5 font-medium text-slate-900">
+                      <DynamicFieldValue
+                        field={field}
+                        value={contact.customFields?.[field.fieldKey]}
+                        currency={workspace.currency}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
 
           <Card className="p-5">
             <div className="flex items-center justify-between">

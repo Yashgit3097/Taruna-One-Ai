@@ -38,6 +38,7 @@ export const createContactSchema = z.object({
   postalCode: z.string().trim().max(30).optional().or(z.literal('')),
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional().default([]),
+  customFields: z.record(z.string(), z.any()).optional(),
   assignedTo: optionalUuid,
 });
 
@@ -61,6 +62,8 @@ export const listContactsQuerySchema = z.object({
   createdTo: z.string().datetime({ offset: true }).optional().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
   sortBy: z.enum(['createdAt', 'firstName', 'companyName', 'contactType']).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
+  cfKey: z.string().trim().max(80).optional(),
+  cfValue: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

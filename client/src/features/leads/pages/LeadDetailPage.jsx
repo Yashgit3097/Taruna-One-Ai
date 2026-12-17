@@ -20,6 +20,8 @@ import { Card } from '../../../components/ui/Card.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { formatCurrency, formatDate, formatDateTime } from '../../../utils/formatters.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
+import { DynamicFieldValue } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { TaskFormModal } from '../../tasks/components/TaskFormModal.jsx';
 import { STATUS_META as TASK_STATUS_META } from '../../tasks/constants/taskOptions.js';
 import { LeadFormModal } from '../components/LeadFormModal.jsx';
@@ -43,6 +45,13 @@ export function LeadDetailPage() {
 
   const { data, isLoading, error } = useLeadDetail(workspaceId, leadId);
   const { data: members = [] } = useWorkspaceMembers(workspaceId);
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
+  const leadCustomFields = (crmConfig?.leadFields || []).filter(
+    (f) => f.isActive !== false && f.visibleInDetails !== false
+  );
+  const stageList =
+    crmConfig?.leadStages?.filter((s) => s.isActive !== false) ||
+    LEAD_STATUSES.map((s) => ({ stageKey: s, label: STATUS_META[s]?.label || s, outcome: s === 'WON' ? 'WON' : s === 'LOST' ? 'LOST' : 'OPEN' }));
   const statusMutation = useUpdateLeadStatusMutation(workspaceId);
   const addNoteMutation = useAddLeadNoteMutation(workspaceId, leadId);
   const deleteMutation = useDeleteLeadMutation(workspaceId);
@@ -161,10 +170,11 @@ export function LeadDetailPage() {
               </Alert>
             )}
             <div className="flex flex-wrap gap-2">
-              {LEAD_STATUSES.map((stage) => {
+              {stageList.map((st) => {
+                const stage = st.stageKey;
                 const isActive = lead.status === stage;
-                const isWon = stage === 'WON';
-                const isLost = stage === 'LOST';
+                const isWon = st.outcome === 'WON' || stage === 'WON';
+                const isLost = st.outcome === 'LOST' || stage === 'LOST';
                 return (
                   <button
                     key={stage}
@@ -183,7 +193,7 @@ export function LeadDetailPage() {
                   >
                     {isWon && <CheckCircle2 className="h-3.5 w-3.5" />}
                     {isLost && <XCircle className="h-3.5 w-3.5" />}
-                    {STATUS_META[stage].label}
+                    {st.label}
                   </button>
                 );
               })}
@@ -269,6 +279,28 @@ export function LeadDetailPage() {
               {lead.description || 'No description added for this lead.'}
             </p>
           </Card>
+
+          {leadCustomFields.length > 0 && (
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                Opportunity Custom Fields
+              </h2>
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {leadCustomFields.map((field) => (
+                  <div key={field.fieldKey}>
+                    <dt className="text-xs text-slate-500">{field.label}</dt>
+                    <dd className="mt-0.5 font-medium text-slate-900">
+                      <DynamicFieldValue
+                        field={field}
+                        value={lead.customFields?.[field.fieldKey]}
+                        currency={workspace.currency}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
 
           <Card className="p-5">
             <div className="flex items-center justify-between">

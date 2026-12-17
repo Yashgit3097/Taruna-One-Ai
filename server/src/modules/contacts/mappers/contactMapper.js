@@ -19,6 +19,7 @@ export function toContactDto(contact, assignee = null) {
     postalCode: contact.postalCode ?? null,
     description: contact.description ?? null,
     tags: contact.tags || [],
+    customFields: contact.customFields || {},
     assignedTo: contact.assignedTo ?? null,
     assignee: assignee
       ? {

@@ -7,6 +7,9 @@ import {
 } from '../../../common/errors/AppError.js';
 import { contactRepository } from '../../contacts/repositories/contactRepository.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
+import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
+import { crmConfigService } from '../../crmConfig/services/crmConfigService.js';
+import { customFieldValidationService } from '../../crmConfig/services/customFieldValidationService.js';
 import { taskRepository } from '../../tasks/repositories/taskRepository.js';
 import { assertWorkspaceAccess } from '../../workspaces/middleware/requireWorkspaceContext.js';
 import { workspaceRepository } from '../../workspaces/repositories/workspaceRepository.js';
@@ -50,12 +53,31 @@ async function validateWorkspaceContact(workspaceId, contactId) {
   return contactId;
 }
 
+async function validateLeadStage(workspaceId, status) {
+  const cfg = await crmConfigService.getWorkspaceConfig(workspaceId);
+  const activeStageKeys = new Set(
+    (cfg.leadStages || []).filter((s) => s.isActive !== false).map((s) => s.stageKey)
+  );
+  if (!activeStageKeys.has(status)) {
+    throw new BadRequestError(`Invalid lead stage "${status}" for this workspace`, undefined, 'INVALID_LEAD_STAGE');
+  }
+  return status;
+}
+
 export const leadService = {
   async createLead({ workspaceId, actorUser, actorRole, payload }) {
-    const [assigneeId, contactId] = await Promise.all([
+    const [assigneeId, contactId, fieldDefs, validatedStatus] = await Promise.all([
       validateWorkspaceAssignee(workspaceId, payload.assignedTo, actorUser.id, actorRole),
       validateWorkspaceContact(workspaceId, payload.contactId),
+      crmConfigRepository.listFields(workspaceId, { entityType: 'LEAD' }),
+      validateLeadStage(workspaceId, payload.status),
     ]);
+
+    const customFields = customFieldValidationService.validateAndMerge({
+      fieldDefinitions: fieldDefs,
+      incomingValues: payload.customFields || {},
+      mode: 'create',
+    });
 
     const created = await db.transaction(async (tx) => {
       const lead = await leadRepository.create(
@@ -67,7 +89,7 @@ export const leadService = {
           email: payload.email ? payload.email.trim().toLowerCase() : null,
           phone: cleanOptional(payload.phone) ?? null,
           source: payload.source,
-          status: payload.status,
+          status: validatedStatus,
           estimatedValue: String(payload.estimatedValue ?? 0),
           priority: payload.priority,
           assignedTo: assigneeId,
@@ -75,6 +97,7 @@ export const leadService = {
             ? new Date(payload.expectedClosingDate)
             : null,
           description: cleanOptional(payload.description) ?? null,
+          customFields,
           createdBy: actorUser.id,
         },
         tx
@@ -181,6 +204,17 @@ export const leadService = {
         : null;
     }
     if (payload.description !== undefined) patch.description = cleanOptional(payload.description);
+    if (payload.customFields !== undefined) {
+      const fieldDefs = await crmConfigRepository.listFields(existing.workspaceId, {
+        entityType: 'LEAD',
+      });
+      patch.customFields = customFieldValidationService.validateAndMerge({
+        fieldDefinitions: fieldDefs,
+        incomingValues: payload.customFields,
+        existingValues: existing.customFields || {},
+        mode: 'update',
+      });
+    }
 
     if (payload.contactId !== undefined) {
       patch.contactId = await validateWorkspaceContact(existing.workspaceId, payload.contactId);
@@ -200,6 +234,7 @@ export const leadService = {
       if (!hasPermission(access.membership.role, PERMISSIONS.LEADS_CHANGE_STATUS)) {
         throw new ForbiddenError('You do not have permission to change lead stage');
       }
+      await validateLeadStage(existing.workspaceId, payload.status);
       patch.status = payload.status;
       statusChanged = true;
     }
@@ -251,6 +286,8 @@ export const leadService = {
       permission: PERMISSIONS.LEADS_CHANGE_STATUS,
       headerWorkspaceId,
     });
+
+    await validateLeadStage(existing.workspaceId, status);
 
     if (existing.status !== status) {
       await db.transaction(async (tx) => {

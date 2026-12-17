@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   text,
@@ -62,6 +63,7 @@ export const quotations = pgTable(
     notes: text('notes'),
     termsAndConditions: text('terms_and_conditions'),
     internalRemarks: text('internal_remarks'),
+    customFields: jsonb('custom_fields').notNull().default({}),
     currentVersion: integer('current_version').notNull().default(1),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     viewedAt: timestamp('viewed_at', { withTimezone: true }),

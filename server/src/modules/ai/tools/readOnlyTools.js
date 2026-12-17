@@ -4,6 +4,7 @@ import { hasPermission, PERMISSIONS } from '../../../common/auth/permissions.js'
 import { ForbiddenError } from '../../../common/errors/AppError.js';
 import { contactService } from '../../contacts/services/contactService.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
+import { crmConfigService } from '../../crmConfig/services/crmConfigService.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { notificationService } from '../../notifications/services/notificationService.js';
 import { quotationDocumentService } from '../../quotations/services/quotationDocumentService.js';
@@ -695,6 +696,36 @@ export const readOnlyToolDefinitions = [
           expiredAt: q.expiredAt,
         })),
       };
+    },
+  },
+  {
+    name: 'get_workspace_crm_profile',
+    permission: PERMISSIONS.WORKSPACE_READ,
+    declaration: {
+      name: 'get_workspace_crm_profile',
+      description: 'Get the workspace industry profile, business description, terminology, and AI business context.',
+      parameters: { type: Type.OBJECT, properties: {} },
+    },
+    async execute(_args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.WORKSPACE_READ);
+      const cfg = await crmConfigService.getWorkspaceConfig(ctx.workspace.id);
+      return {
+        profile: cfg.profile,
+        terminology: cfg.terminology,
+      };
+    },
+  },
+  {
+    name: 'get_workspace_crm_configuration',
+    permission: PERMISSIONS.WORKSPACE_READ,
+    declaration: {
+      name: 'get_workspace_crm_configuration',
+      description: 'Get the complete CRM configuration: custom contact fields, custom lead fields, pipeline stages, and follow-up activity types.',
+      parameters: { type: Type.OBJECT, properties: {} },
+    },
+    async execute(_args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.WORKSPACE_READ);
+      return crmConfigService.getWorkspaceConfig(ctx.workspace.id);
     },
   },
 ];

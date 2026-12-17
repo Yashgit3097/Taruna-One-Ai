@@ -7,6 +7,8 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { Card } from '../../../components/ui/Card.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { useCurrentUser } from '../../auth/hooks/useAuth.js';
+import { DynamicFieldValue } from '../../crmConfig/components/DynamicFieldsSection.jsx';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { QuotationActivityTimeline } from '../components/QuotationActivityTimeline.jsx';
 import { QuotationDocumentsCard } from '../components/QuotationDocumentsCard.jsx';
 import { QuotationLifecycleCard } from '../components/QuotationLifecycleCard.jsx';
@@ -41,6 +43,7 @@ export function QuotationDetailsPage() {
   const canManageTemplates = permissions.includes('quotations.templates.manage');
 
   const { data, isLoading, error } = useQuotationDetails(workspaceId, quotationId);
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
   const { data: activitiesData } = useQuotationActivities(workspaceId, quotationId);
   const { data: versionsData } = useQuotationVersions(workspaceId, quotationId);
   const deleteMutation = useDeleteQuotation(workspaceId);
@@ -293,6 +296,29 @@ export function QuotationDetailsPage() {
           </Card>
 
           {/* Notes & Terms */}
+          {(crmConfig?.quotationFields || []).filter((f) => f.isActive !== false && f.visibleInDetails !== false).length > 0 && (
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                Additional Commercial Details
+              </h2>
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {(crmConfig?.quotationFields || [])
+                  .filter((f) => f.isActive !== false && f.visibleInDetails !== false)
+                  .map((field) => (
+                    <div key={field.fieldKey}>
+                      <dt className="text-xs text-slate-500">{field.label}</dt>
+                      <dd className="mt-0.5 font-medium text-slate-900">
+                        <DynamicFieldValue
+                          field={field}
+                          value={q.customFields?.[field.fieldKey]}
+                          currency={q.currency}
+                        />
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </Card>
+          )}
           <Card className="p-5 space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
               Notes &amp; Terms

@@ -321,7 +321,7 @@ export const quotationPdfService = {
    * Generates an A4 quotation PDF in memory as a Buffer using the selected
    * template's layout, branding, and visibility configuration.
    */
-  async generateBuffer({ quotation, items = [], workspace, template = null }) {
+  async generateBuffer({ quotation, items = [], workspace, template = null, quotationFields = [] }) {
     return new Promise((resolve, reject) => {
       let settled = false;
       const fail = (err) => {
@@ -654,6 +654,58 @@ export const quotationPdfService = {
         }
 
         cursorY = Math.max(sumY + 6, wordsText ? summaryStartY + 68 : summaryStartY + 38);
+
+        // Configured Custom Quotation Fields (Commercial Details)
+        const customFieldRows = (quotationFields || [])
+          .filter((f) => f.isActive !== false && f.visibleInDetails !== false)
+          .map((f) => {
+            const raw = quotation.customFields?.[f.fieldKey];
+            if (raw === undefined || raw === null || raw === '') return null;
+            const formatted = Array.isArray(raw)
+              ? raw.join(', ')
+              : typeof raw === 'boolean'
+                ? raw
+                  ? 'Yes'
+                  : 'No'
+                : f.fieldType === 'CURRENCY'
+                  ? formatCurrency(raw, currency)
+                  : String(raw);
+            return { label: f.label, value: formatted };
+          })
+          .filter(Boolean);
+
+        if (customFieldRows.length > 0) {
+          if (cursorY + 50 > SAFE_BOTTOM_Y) {
+            doc.addPage();
+            doc.rect(0, 0, PAGE_WIDTH, 4).fill(brandColor);
+            cursorY = 36;
+          }
+          doc
+            .fillColor('#64748b')
+            .font('NotoBold')
+            .fontSize(8)
+            .text('ADDITIONAL COMMERCIAL DETAILS', MARGIN, cursorY);
+          cursorY = doc.y + 6;
+          customFieldRows.forEach((cf) => {
+            if (cursorY + 18 > SAFE_BOTTOM_Y) {
+              doc.addPage();
+              doc.rect(0, 0, PAGE_WIDTH, 4).fill(brandColor);
+              cursorY = 36;
+            }
+            doc
+              .fillColor('#475569')
+              .font('NotoMedium')
+              .fontSize(8.5)
+              .text(`${cf.label}:`, MARGIN, cursorY, { width: 170 });
+            doc
+              .fillColor('#0f172a')
+              .font('NotoRegular')
+              .fontSize(8.5)
+              .text(cf.value, MARGIN + 175, cursorY, { width: CONTENT_WIDTH - 175 });
+            cursorY = Math.max(doc.y + 4, cursorY + 15);
+          });
+          cursorY += 8;
+        }
 
         // Customer-Facing Notes & Terms (never internalRemarks)
         const sections = [

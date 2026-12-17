@@ -47,7 +47,7 @@ export const contactRepository = {
   },
 
   async list(
-    { workspaceId, q, contactType, assignedTo, createdFrom, createdTo, sortBy, sortOrder, page, limit },
+    { workspaceId, q, contactType, assignedTo, createdFrom, createdTo, cfKey, cfValue, sortBy, sortOrder, page, limit },
     executor = db
   ) {
     const conditions = [eq(contacts.workspaceId, workspaceId), isNull(contacts.deletedAt)];
@@ -68,6 +68,14 @@ export const contactRepository = {
       }
       conditions.push(lte(contacts.createdAt, end));
     }
+    if (cfKey && cfValue !== undefined && cfValue !== '') {
+      conditions.push(
+        or(
+          sql`${contacts.customFields}->>${cfKey} ILIKE ${`%${cfValue}%`}`,
+          sql`${contacts.customFields}->${cfKey} @> ${JSON.stringify([cfValue])}::jsonb`
+        )
+      );
+    }
     if (q) {
       const pattern = `%${q}%`;
       conditions.push(
@@ -76,7 +84,8 @@ export const contactRepository = {
           ilike(contacts.lastName, pattern),
           ilike(contacts.companyName, pattern),
           ilike(contacts.email, pattern),
-          ilike(contacts.phone, pattern)
+          ilike(contacts.phone, pattern),
+          sql`${contacts.customFields}::text ILIKE ${pattern}`
         )
       );
     }

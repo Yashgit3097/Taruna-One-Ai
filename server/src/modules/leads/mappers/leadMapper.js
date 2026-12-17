@@ -29,6 +29,7 @@ export function toLeadDto(lead, assignee = null, contact = null) {
       : null,
     expectedClosingDate: lead.expectedClosingDate ?? null,
     description: lead.description ?? null,
+    customFields: lead.customFields || {},
     createdBy: lead.createdBy,
     createdAt: lead.createdAt,
     updatedAt: lead.updatedAt,

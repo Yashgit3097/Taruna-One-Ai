@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, CheckCircle2, XCircle } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { formatCurrency, formatDate } from '../../../utils/formatters.js';
+import { useWorkspaceCrmConfig } from '../../crmConfig/hooks/useCrmConfig.js';
 import { LEAD_STATUSES, PRIORITY_TONE, STATUS_META } from '../constants/leadOptions.js';
 
 export function LeadsKanbanBoard({
@@ -15,9 +16,18 @@ export function LeadsKanbanBoard({
 }) {
   const [draggedLeadId, setDraggedLeadId] = useState(null);
   const [dragOverStage, setDragOverStage] = useState(null);
+  const { data: crmConfig } = useWorkspaceCrmConfig(workspaceId);
 
-  const grouped = LEAD_STATUSES.reduce((acc, stage) => {
-    acc[stage] = [];
+  const stages =
+    crmConfig?.leadStages?.filter((s) => s.isActive !== false) ||
+    LEAD_STATUSES.map((s) => ({
+      stageKey: s,
+      label: STATUS_META[s]?.label || s,
+      outcome: s === 'WON' ? 'WON' : s === 'LOST' ? 'LOST' : 'OPEN',
+    }));
+
+  const grouped = stages.reduce((acc, st) => {
+    acc[st.stageKey] = [];
     return acc;
   }, {});
 
@@ -39,12 +49,13 @@ export function LeadsKanbanBoard({
 
   return (
     <div className="flex gap-4 overflow-x-auto pb-4" role="region" aria-label="Lead pipeline board">
-      {LEAD_STATUSES.map((stage) => {
+      {stages.map((st) => {
+        const stage = st.stageKey;
         const stageLeads = grouped[stage] || [];
-        const meta = STATUS_META[stage];
+        const meta = { label: st.label || STATUS_META[stage]?.label || stage };
         const stageTotal = stageLeads.reduce((sum, l) => sum + Number(l.estimatedValue || 0), 0);
-        const isWon = stage === 'WON';
-        const isLost = stage === 'LOST';
+        const isWon = st.outcome === 'WON' || stage === 'WON';
+        const isLost = st.outcome === 'LOST' || stage === 'LOST';
 
         return (
           <div

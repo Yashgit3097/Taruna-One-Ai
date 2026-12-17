@@ -11,6 +11,8 @@ import {
   NotFoundError,
 } from '../../../common/errors/AppError.js';
 import { contactRepository } from '../../contacts/repositories/contactRepository.js';
+import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
+import { customFieldValidationService } from '../../crmConfig/services/customFieldValidationService.js';
 import { leadRepository } from '../../leads/repositories/leadRepository.js';
 import { assertWorkspaceAccess } from '../../workspaces/middleware/requireWorkspaceContext.js';
 import { workspaceRepository } from '../../workspaces/repositories/workspaceRepository.js';
@@ -142,10 +144,17 @@ export const quotationService = {
   async createQuotation({ workspaceId, actorUser, actorRole, payload }) {
     const { issue, valid } = validateDates(payload.issueDate, payload.validUntil);
 
-    const [assigneeId, crmLinks] = await Promise.all([
+    const [assigneeId, crmLinks, quotationFieldDefs] = await Promise.all([
       validateAssignee(workspaceId, payload.assignedTo, actorUser.id, actorRole),
       resolveCustomerAndCrmLinks(workspaceId, payload),
+      crmConfigRepository.listFields(workspaceId, { entityType: 'QUOTATION' }),
     ]);
+
+    const customFields = customFieldValidationService.validateAndMerge({
+      fieldDefinitions: quotationFieldDefs,
+      incomingValues: payload.customFields || {},
+      mode: 'create',
+    });
 
     let resolvedTemplateId = null;
     if (payload.templateId) {
@@ -200,6 +209,7 @@ export const quotationService = {
           notes: cleanOptional(payload.notes) ?? null,
           termsAndConditions: cleanOptional(payload.termsAndConditions) ?? null,
           internalRemarks: cleanOptional(payload.internalRemarks) ?? null,
+          customFields,
           currentVersion: 1,
         },
         tx
@@ -365,6 +375,17 @@ export const quotationService = {
     }
     if (payload.internalRemarks !== undefined) {
       patch.internalRemarks = cleanOptional(payload.internalRemarks);
+    }
+    if (payload.customFields !== undefined) {
+      const quotationFieldDefs = await crmConfigRepository.listFields(existing.workspaceId, {
+        entityType: 'QUOTATION',
+      });
+      patch.customFields = customFieldValidationService.validateAndMerge({
+        fieldDefinitions: quotationFieldDefs,
+        incomingValues: payload.customFields,
+        existingValues: existing.customFields || {},
+        mode: 'update',
+      });
     }
 
     if (payload.assignedTo !== undefined && payload.assignedTo !== existing.assignedTo) {

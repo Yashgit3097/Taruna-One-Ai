@@ -56,6 +56,7 @@ export const createQuotationSchema = z.object({
   notes: z.string().trim().max(3000).optional().or(z.literal('')),
   termsAndConditions: z.string().trim().max(5000).optional().or(z.literal('')),
   internalRemarks: z.string().trim().max(2000).optional().or(z.literal('')),
+  customFields: z.record(z.string(), z.any()).optional(),
 });
 
 export const updateQuotationSchema = z
@@ -74,6 +75,7 @@ export const updateQuotationSchema = z
     notes: z.string().trim().max(3000).nullable().optional().or(z.literal('')),
     termsAndConditions: z.string().trim().max(5000).nullable().optional().or(z.literal('')),
     internalRemarks: z.string().trim().max(2000).nullable().optional().or(z.literal('')),
+    customFields: z.record(z.string(), z.any()).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided to update',

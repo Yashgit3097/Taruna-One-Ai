@@ -8,6 +8,7 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { Card } from '../../../components/ui/Card.jsx';
 import { Input } from '../../../components/ui/Input.jsx';
 import { Select } from '../../../components/ui/Select.jsx';
+import { DynamicFieldValue } from '../../crmConfig/components/DynamicFieldsSection.jsx';
 import { QuotationStatusBadge } from '../components/QuotationStatusBadge.jsx';
 import { quotationService } from '../services/quotationService.js';
 import { formatMoney, formatQuotationDate } from '../utils/quotationFormatters.js';
@@ -167,7 +168,7 @@ export function PublicQuotationPage() {
     );
   }
 
-  const { quotation: q, items = [], branding, acceptance, rejection, negotiations = [] } = data;
+  const { quotation: q, items = [], branding, acceptance, rejection, negotiations = [], quotationFields = [] } = data;
   const canRespond = ['SENT', 'VIEWED', 'NEGOTIATION'].includes(q.status);
 
   return (
@@ -447,6 +448,28 @@ export function PublicQuotationPage() {
             </dl>
           </div>
         </Card>
+
+        {quotationFields.length > 0 && Object.keys(q.customFields || {}).length > 0 && (
+          <Card className="p-6 space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Commercial Specifications
+            </h3>
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              {quotationFields.map((field) => (
+                <div key={field.fieldKey}>
+                  <dt className="text-xs text-slate-500">{field.label}</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    <DynamicFieldValue
+                      field={field}
+                      value={q.customFields?.[field.fieldKey]}
+                      currency={q.currency}
+                    />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        )}
 
         {(q.notes || q.termsAndConditions) && (
           <Card className="p-6 space-y-4 text-sm">

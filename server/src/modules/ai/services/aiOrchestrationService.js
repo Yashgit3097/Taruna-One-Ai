@@ -1,3 +1,4 @@
+import { crmConfigService } from '../../crmConfig/services/crmConfigService.js';
 import { buildSystemPrompt } from '../prompts/systemPrompt.js';
 import { defaultGeminiProvider } from '../providers/geminiProvider.js';
 import { aiConversationRepository } from '../repositories/aiConversationRepository.js';
@@ -68,8 +69,9 @@ export function createAIOrchestrationService(provider = defaultGeminiProvider) {
       }
 
       const recentHistory = await aiMessageRepository.listRecentForContext(conversation.id, 14);
+      const crmConfig = await crmConfigService.getWorkspaceConfig(workspace.id);
       const contents = toProviderHistory(recentHistory);
-      const systemInstruction = buildSystemPrompt({ workspace, user, role });
+      const systemInstruction = buildSystemPrompt({ workspace, user, role, crmConfig });
       const toolDeclarations = getAuthorizedToolDeclarations(role);
 
       const pendingActions = [];

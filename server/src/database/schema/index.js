@@ -26,3 +26,9 @@ export {
   quotationPublicLinks,
   quotationRejections,
 } from './quotationLifecycle.js';
+export {
+  workspaceActivityTypes,
+  workspaceCrmFields,
+  workspaceCrmProfiles,
+  workspaceLeadStages,
+} from './workspaceCrmConfig.js';

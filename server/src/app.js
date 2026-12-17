@@ -8,6 +8,7 @@ import { notFoundHandler } from './common/middleware/notFoundHandler.js';
 import { aiRoutes } from './modules/ai/routes/aiRoutes.js';
 import { authRoutes } from './modules/auth/routes/authRoutes.js';
 import { contactRoutes } from './modules/contacts/routes/contactRoutes.js';
+import { crmConfigRoutes } from './modules/crmConfig/routes/crmConfigRoutes.js';
 import { leadRoutes } from './modules/leads/routes/leadRoutes.js';
 import { notificationRoutes } from './modules/notifications/routes/notificationRoutes.js';
 import { publicQuotationRoutes } from './modules/quotations/routes/publicQuotationRoutes.js';
@@ -43,6 +44,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/workspaces', workspaceRoutes);
+  app.use('/api/workspace', crmConfigRoutes);
   app.use('/api/invitations', invitationRoutes);
   app.use('/api/contacts', contactRoutes);
   app.use('/api/leads', leadRoutes);

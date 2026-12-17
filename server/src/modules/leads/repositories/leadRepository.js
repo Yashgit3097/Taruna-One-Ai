@@ -58,7 +58,7 @@ export const leadRepository = {
   },
 
   async list(
-    { workspaceId, q, status, priority, source, assignedTo, sortBy, sortOrder, page, limit },
+    { workspaceId, q, status, priority, source, assignedTo, cfKey, cfValue, sortBy, sortOrder, page, limit },
     executor = db
   ) {
     const conditions = [eq(leads.workspaceId, workspaceId), isNull(leads.deletedAt)];
@@ -68,6 +68,15 @@ export const leadRepository = {
     if (source) conditions.push(eq(leads.source, source));
     if (assignedTo) conditions.push(eq(leads.assignedTo, assignedTo));
 
+    if (cfKey && cfValue !== undefined && cfValue !== '') {
+      conditions.push(
+        or(
+          sql`${leads.customFields}->>${cfKey} ILIKE ${`%${cfValue}%`}`,
+          sql`${leads.customFields}->${cfKey} @> ${JSON.stringify([cfValue])}::jsonb`
+        )
+      );
+    }
+
     if (q) {
       const pattern = `%${q}%`;
       conditions.push(
@@ -75,7 +84,8 @@ export const leadRepository = {
           ilike(leads.title, pattern),
           ilike(leads.companyName, pattern),
           ilike(leads.email, pattern),
-          ilike(leads.phone, pattern)
+          ilike(leads.phone, pattern),
+          sql`${leads.customFields}::text ILIKE ${pattern}`
         )
       );
     }

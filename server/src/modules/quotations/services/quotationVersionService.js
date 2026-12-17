@@ -25,6 +25,7 @@ export const quotationVersionService = {
       },
       notes: quotation.notes,
       termsAndConditions: quotation.termsAndConditions,
+      customFields: quotation.customFields || {},
       items: items.map((item) => ({
         itemType: item.itemType,
         name: item.name,

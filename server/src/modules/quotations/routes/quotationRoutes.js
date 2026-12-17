@@ -39,6 +39,7 @@ const reviseQuotationSchema = z.object({
   notes: z.string().max(4000).optional().nullable(),
   termsAndConditions: z.string().max(6000).optional().nullable(),
   internalRemarks: z.string().max(4000).optional().nullable(),
+  customFields: z.record(z.string(), z.any()).optional(),
   items: z.array(z.any()).min(1).optional(),
 });
 

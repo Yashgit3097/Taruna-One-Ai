@@ -1,4 +1,4 @@
-import { index, numeric, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, numeric, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { contacts } from './contacts.js';
 import { users } from './users.js';
 import { workspaces } from './workspaces.js';
@@ -22,6 +22,7 @@ export const leads = pgTable(
     assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
     expectedClosingDate: timestamp('expected_closing_date', { withTimezone: true }),
     description: text('description'),
+    customFields: jsonb('custom_fields').notNull().default({}),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
