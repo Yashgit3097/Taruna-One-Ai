@@ -64,16 +64,24 @@ async function request(path, options = {}) {
 }
 
 async function requestBlob(path, options = {}) {
-  const { headers: customHeaders, ...rest } = options;
+  const { body, headers: customHeaders, method = 'GET', ...rest } = options;
   const url = `${clientEnv.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+
+  const headers = {
+    Accept: 'application/pdf, application/json',
+    ...customHeaders,
+  };
+  let serializedBody = body;
+  if (body !== undefined && body !== null && !(body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+    serializedBody = JSON.stringify(body);
+  }
 
   const response = await fetch(url, {
     ...rest,
-    method: 'GET',
-    headers: {
-      Accept: 'application/pdf, application/json',
-      ...customHeaders,
-    },
+    method,
+    headers,
+    body: serializedBody,
     credentials: 'include',
   });
 
@@ -100,7 +108,8 @@ async function requestBlob(path, options = {}) {
 
 export const apiClient = {
   get: (path, options) => request(path, { ...options, method: 'GET' }),
-  getBlob: (path, options) => requestBlob(path, options),
+  getBlob: (path, options) => requestBlob(path, { ...options, method: 'GET' }),
+  postBlob: (path, body, options) => requestBlob(path, { ...options, method: 'POST', body }),
   post: (path, body, options) => request(path, { ...options, method: 'POST', body }),
   patch: (path, body, options) => request(path, { ...options, method: 'PATCH', body }),
   put: (path, body, options) => request(path, { ...options, method: 'PUT', body }),

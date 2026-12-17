@@ -9,6 +9,7 @@ import { Select } from '../../../components/ui/Select.jsx';
 import { useContacts } from '../../contacts/hooks/useContacts.js';
 import { useLeads } from '../../leads/hooks/useLeads.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
+import { useQuotationTemplates } from '../hooks/useQuotations.js';
 import {
   calculateQuotationPreview,
   createEmptyLineItem,
@@ -28,6 +29,7 @@ function buildInitialState(initialData, workspace) {
     title: q?.title || '',
     contactId: q?.contactId || '',
     leadId: q?.leadId || '',
+    templateId: q?.templateId || '',
     assignedTo: q?.assignedTo || '',
     issueDate: q?.issueDate ? toLocalDateInput(q.issueDate) : toLocalDateInput(new Date()),
     validUntil: q?.validUntil ? toLocalDateInput(q.validUntil) : addDaysToDateInput(15),
@@ -77,6 +79,7 @@ export function QuotationEditorForm({
   const { data: contactsData } = useContacts(workspaceId, { limit: 100 });
   const { data: leadsData } = useLeads(workspaceId, { limit: 100 });
   const { data: members = [] } = useWorkspaceMembers(workspaceId);
+  const { data: templates = [] } = useQuotationTemplates(workspaceId, { activeOnly: true });
 
   const contacts = contactsData?.items || [];
   const leads = leadsData?.items || [];
@@ -174,6 +177,7 @@ export function QuotationEditorForm({
       title: form.title.trim(),
       contactId: form.contactId || null,
       leadId: form.leadId || null,
+      templateId: form.templateId || null,
       ...(canAssign ? { assignedTo: form.assignedTo || null } : {}),
       issueDate: form.issueDate,
       validUntil: form.validUntil,
@@ -276,6 +280,21 @@ export function QuotationEditorForm({
               onChange={(e) => setField('title', e.target.value)}
               error={fieldErrors.title || serverError?.details?.title}
             />
+
+            <Select
+              name="templateId"
+              label="Quotation Template"
+              disabled={submitting}
+              value={form.templateId}
+              onChange={(e) => setField('templateId', e.target.value)}
+            >
+              <option value="">Workspace Default Template</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} {t.isDefault ? '(Default)' : ''} — {t.category?.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </Select>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Input

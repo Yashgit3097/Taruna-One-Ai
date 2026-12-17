@@ -8,7 +8,8 @@ export const quotationKeys = {
   activities: (workspaceId, quotationId) => ['quotations', workspaceId, 'activities', quotationId],
   versions: (workspaceId, quotationId) => ['quotations', workspaceId, 'versions', quotationId],
   documents: (workspaceId, quotationId) => ['quotations', workspaceId, 'documents', quotationId],
-  templates: (workspaceId) => ['quotation-templates', workspaceId],
+  lifecycle: (workspaceId, quotationId) => ['quotations', workspaceId, 'lifecycle', quotationId],
+  templates: (workspaceId, params = {}) => ['quotation-templates', workspaceId, params],
 };
 
 export function useQuotations(workspaceId, params = {}) {
@@ -44,10 +45,10 @@ export function useQuotationVersions(workspaceId, quotationId) {
   });
 }
 
-export function useQuotationTemplates(workspaceId) {
+export function useQuotationTemplates(workspaceId, params = {}) {
   return useQuery({
-    queryKey: quotationKeys.templates(workspaceId),
-    queryFn: () => quotationService.listTemplates(workspaceId),
+    queryKey: quotationKeys.templates(workspaceId, params),
+    queryFn: () => quotationService.listTemplates(workspaceId, params),
     enabled: Boolean(workspaceId),
   });
 }
@@ -111,7 +112,7 @@ export function useCreateQuotationTemplate(workspaceId) {
   return useMutation({
     mutationFn: (payload) => quotationService.createTemplate(workspaceId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: ['quotation-templates', workspaceId] });
     },
   });
 }
@@ -122,8 +123,25 @@ export function useUpdateQuotationTemplate(workspaceId) {
     mutationFn: ({ templateId, payload }) =>
       quotationService.updateTemplate(workspaceId, templateId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: ['quotation-templates', workspaceId] });
     },
+  });
+}
+
+export function useDuplicateQuotationTemplate(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (templateId) => quotationService.duplicateTemplate(workspaceId, templateId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotation-templates', workspaceId] });
+    },
+  });
+}
+
+export function usePreviewTemplatePdf(workspaceId) {
+  return useMutation({
+    mutationFn: ({ templateId, payload }) =>
+      quotationService.previewTemplatePdf(workspaceId, templateId, payload),
   });
 }
 
@@ -132,7 +150,89 @@ export function useDeleteQuotationTemplate(workspaceId) {
   return useMutation({
     mutationFn: (templateId) => quotationService.deleteTemplate(workspaceId, templateId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: quotationKeys.templates(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: ['quotation-templates', workspaceId] });
+    },
+  });
+}
+
+export function useQuotationLifecycle(workspaceId, quotationId) {
+  return useQuery({
+    queryKey: quotationKeys.lifecycle(workspaceId, quotationId),
+    queryFn: () => quotationService.getLifecycle(workspaceId, quotationId),
+    enabled: Boolean(workspaceId && quotationId),
+  });
+}
+
+export function useSendQuotation(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => quotationService.send(workspaceId, quotationId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.all(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.detail(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useReviseQuotation(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => quotationService.revise(workspaceId, quotationId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.all(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.detail(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.versions(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useCancelQuotation(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reason) => quotationService.cancel(workspaceId, quotationId, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.all(workspaceId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.detail(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useCreatePublicLink(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => quotationService.createPublicLink(workspaceId, quotationId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useRevokePublicLink(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (linkId) => quotationService.revokePublicLink(workspaceId, quotationId, linkId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
+    },
+  });
+}
+
+export function useRespondToNegotiation(workspaceId, quotationId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ negotiationId, payload }) =>
+      quotationService.respondToNegotiation(workspaceId, quotationId, negotiationId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: quotationKeys.lifecycle(workspaceId, quotationId) });
+      queryClient.invalidateQueries({ queryKey: quotationKeys.activities(workspaceId, quotationId) });
     },
   });
 }

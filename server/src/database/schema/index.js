@@ -19,3 +19,10 @@ export { quotationVersions } from './quotationVersions.js';
 export { quotationActivities } from './quotationActivities.js';
 export { quotationTemplates } from './quotationTemplates.js';
 export { quotationDocuments } from './quotationDocuments.js';
+export {
+  quotationAcceptances,
+  quotationEmailLogs,
+  quotationNegotiations,
+  quotationPublicLinks,
+  quotationRejections,
+} from './quotationLifecycle.js';

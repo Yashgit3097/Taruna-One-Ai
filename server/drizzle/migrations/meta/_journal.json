@@ -50,6 +50,20 @@
       "when": 1797423041945,
       "tag": "0006_large_quasimodo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797489825198,
+      "tag": "0007_illegal_monster_badoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797491512951,
+      "tag": "0008_minor_titania",
+      "breakpoints": true
     }
   ]
 }

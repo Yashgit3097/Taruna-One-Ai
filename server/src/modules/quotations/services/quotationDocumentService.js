@@ -40,14 +40,15 @@ export const quotationDocumentService = {
     const items = await quotationItemRepository.listForQuotation(quotationId);
 
     let template = null;
-    if (templateId) {
-      template = await quotationTemplateRepository.findById(templateId, quotation.workspaceId);
+    const targetTemplateId = templateId || quotation.templateId || null;
+    if (targetTemplateId) {
+      template = await quotationTemplateRepository.findById(targetTemplateId, quotation.workspaceId);
       if (!template) {
         throw new NotFoundError('Quotation template not found');
       }
     } else {
       const templates = await quotationTemplateRepository.listForWorkspace(quotation.workspaceId);
-      template = templates.find((t) => t.isDefault) || templates[0] || null;
+      template = templates.find((t) => t.isDefault && t.isActive !== false) || templates[0] || null;
     }
 
     const pdfBuffer = await quotationPdfService.generateBuffer({

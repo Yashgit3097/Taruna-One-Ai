@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { contacts } from './contacts.js';
 import { leads } from './leads.js';
+import { quotationTemplates } from './quotationTemplates.js';
 import { users } from './users.js';
 import { workspaces } from './workspaces.js';
 
@@ -38,6 +39,7 @@ export const quotations = pgTable(
     quotationNumber: varchar('quotation_number', { length: 50 }).notNull(),
     contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
     leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    templateId: uuid('template_id').references(() => quotationTemplates.id, { onDelete: 'set null' }),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

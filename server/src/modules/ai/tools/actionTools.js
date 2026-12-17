@@ -6,6 +6,8 @@ import { contactService } from '../../contacts/services/contactService.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { quotationCalculationService } from '../../quotations/services/quotationCalculationService.js';
 import { quotationDocumentService } from '../../quotations/services/quotationDocumentService.js';
+import { quotationLifecycleService } from '../../quotations/services/quotationLifecycleService.js';
+import { quotationPublicLinkService } from '../../quotations/services/quotationPublicLinkService.js';
 import { quotationService } from '../../quotations/services/quotationService.js';
 import { quotationTemplateService } from '../../quotations/services/quotationTemplateService.js';
 import { createQuotationSchema } from '../../quotations/validators/quotationValidators.js';
@@ -439,6 +441,7 @@ export const actionToolDefinitions = [
           title: { type: Type.STRING, description: 'Quotation title' },
           contactId: { type: Type.STRING, description: 'Workspace contact UUID (optional)' },
           leadId: { type: Type.STRING, description: 'Workspace lead UUID (optional)' },
+          templateId: { type: Type.STRING, description: 'Quotation template UUID (optional)' },
           assignedTo: { type: Type.STRING, description: 'Assignee user UUID (optional)' },
           issueDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
           validUntil: { type: Type.STRING, description: 'YYYY-MM-DD' },
@@ -657,6 +660,425 @@ export const actionToolDefinitions = [
         templateId: result.template?.id || null,
         fileName: result.fileName,
         documentVersion: result.historyEntry.documentVersion,
+      };
+    },
+  },
+  {
+    name: 'send_quotation',
+    permission: PERMISSIONS.QUOTATIONS_SEND,
+    declaration: {
+      name: 'send_quotation',
+      description:
+        'Propose sending a DRAFT quotation to the customer via email with a secure portal link. Requires explicit user confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          recipientEmail: { type: Type.STRING, description: 'Optional override recipient email' },
+          subject: { type: Type.STRING, description: 'Optional email subject' },
+          message: { type: Type.STRING, description: 'Optional customer-facing email message' },
+          templateId: { type: Type.STRING, description: 'Optional template UUID' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          recipientEmail: z.string().trim().email().optional(),
+          subject: z.string().trim().max(200).optional(),
+          message: z.string().trim().max(3000).optional(),
+          templateId: z.string().uuid().optional().nullable(),
+        })
+        .parse(args || {});
+
+      const details = await quotationService.getQuotation({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      const q = details.quotation;
+      quotationLifecycleService.assertTransition(q.status, 'SENT');
+
+      const recipientEmail = parsed.recipientEmail || q.customerEmailSnapshot;
+      if (!recipientEmail) {
+        throw new BadRequestError('Customer email is missing on this quotation; please provide recipientEmail.');
+      }
+
+      return {
+        actionType: 'SEND_QUOTATION',
+        title: `Send ${q.quotationNumber} to ${recipientEmail}`,
+        summary: `Send quotation ${q.quotationNumber} (${q.currency} ${q.grandTotal}) to ${recipientEmail}.`,
+        payload: {
+          quotationId: q.id,
+          recipientEmail,
+          subject: parsed.subject,
+          message: parsed.message,
+          templateId: parsed.templateId || null,
+        },
+        previewData: {
+          summary: `Send ${q.quotationNumber} to ${recipientEmail}`,
+          fields: {
+            Quotation: q.quotationNumber,
+            Customer: q.customerNameSnapshot || '—',
+            Recipient: recipientEmail,
+            Total: `${q.currency} ${q.grandTotal}`,
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      const res = await quotationService.sendQuotation({
+        quotationId: payload.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+        payload,
+      });
+      return {
+        message: `Quotation ${res.quotation.quotationNumber} sent to ${payload.recipientEmail}.`,
+        entityType: 'QUOTATION',
+        entityId: res.quotation.id,
+        quotationNumber: res.quotation.quotationNumber,
+      };
+    },
+  },
+  {
+    name: 'create_quotation_public_link',
+    permission: PERMISSIONS.QUOTATIONS_SEND,
+    declaration: {
+      name: 'create_quotation_public_link',
+      description: 'Propose generating a new customer portal link for a quotation. Requires confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          expiresInDays: { type: Type.INTEGER, description: 'Link expiry in days (1-90)' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          expiresInDays: z.coerce.number().int().min(1).max(90).default(15),
+        })
+        .parse(args || {});
+
+      const details = await quotationService.getQuotation({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      const q = details.quotation;
+
+      return {
+        actionType: 'CREATE_QUOTATION_PUBLIC_LINK',
+        title: `Create portal link for ${q.quotationNumber}`,
+        summary: `Generate a new ${parsed.expiresInDays}-day customer portal link for ${q.quotationNumber} (v${q.currentVersion}).`,
+        payload: parsed,
+        previewData: {
+          summary: `Create customer link for ${q.quotationNumber}`,
+          fields: {
+            Quotation: q.quotationNumber,
+            Version: `v${q.currentVersion}`,
+            Expiry: `${parsed.expiresInDays} days`,
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      const res = await quotationPublicLinkService.generateLink({
+        quotationId: payload.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+        expiresInDays: payload.expiresInDays,
+      });
+      return {
+        message: `Customer portal link generated: ${res.publicUrl}`,
+        entityType: 'QUOTATION',
+        entityId: payload.quotationId,
+        publicUrl: res.publicUrl,
+      };
+    },
+  },
+  {
+    name: 'revoke_quotation_public_link',
+    permission: PERMISSIONS.QUOTATIONS_SEND,
+    declaration: {
+      name: 'revoke_quotation_public_link',
+      description: 'Propose revoking an active customer portal link. Requires confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          linkId: { type: Type.STRING, description: 'Public link UUID' },
+        },
+        required: ['quotationId', 'linkId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          linkId: z.string().uuid(),
+        })
+        .parse(args || {});
+      return {
+        actionType: 'REVOKE_QUOTATION_PUBLIC_LINK',
+        title: 'Revoke customer portal link',
+        summary: 'Revoke the selected customer portal link so it can no longer be accessed.',
+        payload: parsed,
+        previewData: {
+          summary: 'Revoke customer portal link',
+          fields: { QuotationId: parsed.quotationId, LinkId: parsed.linkId },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_SEND);
+      await quotationPublicLinkService.revokeLink({
+        quotationId: payload.quotationId,
+        linkId: payload.linkId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return {
+        message: 'Customer portal link revoked.',
+        entityType: 'QUOTATION',
+        entityId: payload.quotationId,
+      };
+    },
+  },
+  {
+    name: 'revise_quotation',
+    permission: PERMISSIONS.QUOTATIONS_REVISE,
+    declaration: {
+      name: 'revise_quotation',
+      description:
+        'Propose creating a new draft revision of an existing quotation (e.g. applying a discount or updating items). Requires explicit user confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          changeSummary: { type: Type.STRING, description: 'Summary of what changed in this revision' },
+          discountType: { type: Type.STRING, description: 'NONE, PERCENTAGE, or FIXED' },
+          discountValue: { type: Type.NUMBER, description: 'Updated quotation-level discount value' },
+          validUntil: { type: Type.STRING, description: 'Optional updated validity date (YYYY-MM-DD)' },
+          notes: { type: Type.STRING, description: 'Optional updated customer notes' },
+          termsAndConditions: { type: Type.STRING, description: 'Optional updated terms' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_REVISE);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          changeSummary: z.string().trim().max(500).optional(),
+          discountType: z.enum(['NONE', 'PERCENTAGE', 'FIXED']).optional(),
+          discountValue: z.coerce.number().min(0).optional(),
+          validUntil: z.string().optional(),
+          notes: z.string().max(4000).optional(),
+          termsAndConditions: z.string().max(6000).optional(),
+        })
+        .parse(args || {});
+
+      const details = await quotationService.getQuotation({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      const q = details.quotation;
+      if (!quotationLifecycleService.canRevise(q.status)) {
+        throw new BadRequestError(`Quotation ${q.quotationNumber} in ${q.status} status cannot be revised.`);
+      }
+
+      const itemsForCalc = details.items.map((it) => ({
+        itemType: it.itemType,
+        name: it.name,
+        description: it.description,
+        sku: it.sku,
+        quantity: Number(it.quantity),
+        unit: it.unit,
+        unitPrice: Number(it.unitPrice),
+        discountType: it.discountType,
+        discountValue: Number(it.discountValue),
+        taxRate: Number(it.taxRate),
+      }));
+
+      const calc = quotationCalculationService.calculate({
+        items: itemsForCalc,
+        discountType: parsed.discountType ?? q.discountType,
+        discountValue: parsed.discountValue ?? Number(q.discountValue || 0),
+      });
+
+      return {
+        actionType: 'REVISE_QUOTATION',
+        title: `Revise ${q.quotationNumber} to v${q.currentVersion + 1}`,
+        summary: parsed.changeSummary || `Create draft revision v${q.currentVersion + 1} for ${q.quotationNumber}.`,
+        payload: parsed,
+        previewData: {
+          summary: `Revise ${q.quotationNumber} to v${q.currentVersion + 1} (Draft)`,
+          fields: {
+            Quotation: q.quotationNumber,
+            'Current Total': `${q.currency} ${q.grandTotal}`,
+            'Revised Total': `${q.currency} ${calc.grandTotal}`,
+            'New Version': `v${q.currentVersion + 1}`,
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_REVISE);
+      const res = await quotationService.reviseQuotation({
+        quotationId: payload.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+        payload,
+      });
+      return {
+        message: `Created revision v${res.quotation.currentVersion} (DRAFT) for ${res.quotation.quotationNumber}.`,
+        entityType: 'QUOTATION',
+        entityId: res.quotation.id,
+        quotationNumber: res.quotation.quotationNumber,
+      };
+    },
+  },
+  {
+    name: 'respond_to_negotiation',
+    permission: PERMISSIONS.QUOTATIONS_UPDATE,
+    declaration: {
+      name: 'respond_to_negotiation',
+      description: 'Propose updating/resolving a customer negotiation request. Requires confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          negotiationId: { type: Type.STRING, description: 'Negotiation UUID' },
+          status: { type: Type.STRING, description: 'IN_REVIEW, ACCEPTED, DECLINED, or RESOLVED' },
+          resolutionNote: { type: Type.STRING, description: 'Resolution note' },
+        },
+        required: ['quotationId', 'negotiationId', 'status'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_UPDATE);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          negotiationId: z.string().uuid(),
+          status: z.enum(['IN_REVIEW', 'ACCEPTED', 'DECLINED', 'RESOLVED']),
+          resolutionNote: z.string().trim().max(1000).optional(),
+        })
+        .parse(args || {});
+      return {
+        actionType: 'RESPOND_TO_NEGOTIATION',
+        title: `Update negotiation status to ${parsed.status}`,
+        summary: `Mark negotiation request as ${parsed.status}.`,
+        payload: parsed,
+        previewData: {
+          summary: `Update negotiation request (${parsed.status})`,
+          fields: {
+            Status: parsed.status,
+            Note: parsed.resolutionNote || '—',
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_UPDATE);
+      await quotationService.respondToNegotiation({
+        quotationId: payload.quotationId,
+        negotiationId: payload.negotiationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+        payload,
+      });
+      return {
+        message: `Negotiation request updated to ${payload.status}.`,
+        entityType: 'QUOTATION',
+        entityId: payload.quotationId,
+      };
+    },
+  },
+  {
+    name: 'change_quotation_template',
+    permission: PERMISSIONS.QUOTATIONS_UPDATE,
+    declaration: {
+      name: 'change_quotation_template',
+      description: 'Propose changing the design template assigned to an existing quotation. Requires confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+          templateId: { type: Type.STRING, description: 'Target template UUID' },
+        },
+        required: ['quotationId', 'templateId'],
+      },
+    },
+    async prepare(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_UPDATE);
+      const parsed = z
+        .object({
+          quotationId: z.string().uuid(),
+          templateId: z.string().uuid(),
+        })
+        .parse(args || {});
+
+      const [details, templates] = await Promise.all([
+        quotationService.getQuotation({
+          quotationId: parsed.quotationId,
+          actorUser: ctx.user,
+          headerWorkspaceId: ctx.workspace.id,
+        }),
+        quotationTemplateService.list({
+          workspaceId: ctx.workspace.id,
+          workspace: ctx.workspace,
+          actorUserId: ctx.user.id,
+          activeOnly: true,
+        }),
+      ]);
+
+      const tpl = templates.find((t) => t.id === parsed.templateId);
+      if (!tpl) {
+        throw new BadRequestError('Selected quotation template is invalid or inactive');
+      }
+
+      return {
+        actionType: 'CHANGE_QUOTATION_TEMPLATE',
+        title: `Use "${tpl.name}" template for ${details.quotation.quotationNumber}`,
+        summary: `Assign template "${tpl.name}" (${tpl.category}) to quotation ${details.quotation.quotationNumber}.`,
+        payload: parsed,
+        previewData: {
+          summary: `Change template to ${tpl.name}`,
+          fields: {
+            Quotation: details.quotation.quotationNumber,
+            Template: tpl.name,
+            Category: tpl.category,
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_UPDATE);
+      await quotationService.changeTemplate({
+        quotationId: payload.quotationId,
+        templateId: payload.templateId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return {
+        message: 'Quotation template updated.',
+        entityType: 'QUOTATION',
+        entityId: payload.quotationId,
       };
     },
   },

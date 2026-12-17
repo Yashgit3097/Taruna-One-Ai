@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { ArrowLeft, Edit2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Ban, Edit2, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { Alert } from '../../../components/feedback/Alert.jsx';
 import { Spinner } from '../../../components/feedback/Spinner.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -9,14 +9,18 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { useCurrentUser } from '../../auth/hooks/useAuth.js';
 import { QuotationActivityTimeline } from '../components/QuotationActivityTimeline.jsx';
 import { QuotationDocumentsCard } from '../components/QuotationDocumentsCard.jsx';
+import { QuotationLifecycleCard } from '../components/QuotationLifecycleCard.jsx';
+import { QuotationSendModal } from '../components/QuotationSendModal.jsx';
 import { QuotationStatusBadge } from '../components/QuotationStatusBadge.jsx';
 import { QuotationTotals } from '../components/QuotationTotals.jsx';
 import { QuotationVersionHistory } from '../components/QuotationVersionHistory.jsx';
 import {
+  useCancelQuotation,
   useDeleteQuotation,
   useQuotationActivities,
   useQuotationDetails,
   useQuotationVersions,
+  useReviseQuotation,
 } from '../hooks/useQuotations.js';
 import { formatMoney, formatQuotationDate } from '../utils/quotationFormatters.js';
 
@@ -31,14 +35,22 @@ export function QuotationDetailsPage() {
 
   const canUpdate = permissions.includes('quotations.update');
   const canDelete = permissions.includes('quotations.delete');
+  const canSend = permissions.includes('quotations.send');
+  const canRevise = permissions.includes('quotations.revise');
+  const canCancel = permissions.includes('quotations.cancel');
   const canManageTemplates = permissions.includes('quotations.templates.manage');
 
   const { data, isLoading, error } = useQuotationDetails(workspaceId, quotationId);
   const { data: activitiesData } = useQuotationActivities(workspaceId, quotationId);
   const { data: versionsData } = useQuotationVersions(workspaceId, quotationId);
   const deleteMutation = useDeleteQuotation(workspaceId);
+  const reviseMutation = useReviseQuotation(workspaceId, quotationId);
+  const cancelMutation = useCancelQuotation(workspaceId, quotationId);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   if (isLoading) return <Spinner label="Loading quotation..." />;
 
@@ -98,7 +110,13 @@ export function QuotationDetailsPage() {
       {location.state?.updated && (
         <Alert variant="success">Quotation updated and totals recalculated.</Alert>
       )}
-      {deleteMutation.error && <Alert variant="error">{deleteMutation.error.message}</Alert>}
+      {(deleteMutation.error || reviseMutation.error || cancelMutation.error) && (
+        <Alert variant="error">
+          {deleteMutation.error?.message ||
+            reviseMutation.error?.message ||
+            cancelMutation.error?.message}
+        </Alert>
+      )}
 
       {/* Header */}
       <Card className="p-6">
@@ -117,7 +135,13 @@ export function QuotationDetailsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canSend && ['DRAFT', 'SENT', 'VIEWED', 'NEGOTIATION'].includes(q.status) && (
+              <Button onClick={() => setSendOpen(true)}>
+                <Send className="h-4 w-4" />
+                {q.status === 'DRAFT' ? 'Send Quotation' : 'Resend Email'}
+              </Button>
+            )}
             {canEditDraft && (
               <Link to={`/w/${workspaceId}/quotations/${q.id}/edit`}>
                 <Button variant="secondary">
@@ -126,6 +150,22 @@ export function QuotationDetailsPage() {
                 </Button>
               </Link>
             )}
+            {canRevise &&
+              isOwnerOrAssignee &&
+              ['SENT', 'VIEWED', 'NEGOTIATION', 'REJECTED', 'EXPIRED'].includes(q.status) && (
+                <Button variant="secondary" onClick={() => setReviseOpen(true)}>
+                  <RotateCcw className="h-4 w-4" />
+                  Create Revision
+                </Button>
+              )}
+            {canCancel &&
+              isOwnerOrAssignee &&
+              ['DRAFT', 'SENT', 'VIEWED', 'NEGOTIATION'].includes(q.status) && (
+                <Button variant="secondary" onClick={() => setCancelOpen(true)}>
+                  <Ban className="h-4 w-4" />
+                  Cancel
+                </Button>
+              )}
             {canDeleteQuotation && (
               <Button variant="danger" onClick={() => setDeleteOpen(true)}>
                 <Trash2 className="h-4 w-4" />
@@ -304,8 +344,46 @@ export function QuotationDetailsPage() {
             quotationId={q.id}
             canManageTemplates={canManageTemplates}
           />
+          <QuotationLifecycleCard
+            workspaceId={workspaceId}
+            quotation={q}
+            canSend={canSend}
+            canUpdate={canUpdate}
+          />
         </div>
       </div>
+
+      <QuotationSendModal
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
+        workspaceId={workspaceId}
+        quotation={q}
+      />
+
+      <ConfirmDialog
+        open={reviseOpen}
+        onClose={() => setReviseOpen(false)}
+        onConfirm={async () => {
+          await reviseMutation.mutateAsync({});
+          setReviseOpen(false);
+          navigate(`/w/${workspaceId}/quotations/${q.id}/edit`);
+        }}
+        loading={reviseMutation.isPending}
+        title="Create new quotation revision"
+        description={`This will increment ${q.quotationNumber} to v${q.currentVersion + 1} in DRAFT status, revoke older customer portal links, and preserve v${q.currentVersion} in version history.`}
+      />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={async () => {
+          await cancelMutation.mutateAsync();
+          setCancelOpen(false);
+        }}
+        loading={cancelMutation.isPending}
+        title="Cancel quotation"
+        description={`Are you sure you want to cancel ${q.quotationNumber}? Cancelled quotations cannot be sent or accepted.`}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

@@ -1,5 +1,7 @@
 import { asyncHandler } from '../../../common/utils/asyncHandler.js';
 import { sendCreated, sendSuccess } from '../../../common/utils/response.js';
+import { processExpiredQuotations } from '../services/quotationExpiryService.js';
+import { quotationPublicLinkService } from '../services/quotationPublicLinkService.js';
 import { quotationService } from '../services/quotationService.js';
 
 export const quotationController = {
@@ -69,5 +71,100 @@ export const quotationController = {
       headerWorkspaceId: req.get('x-workspace-id') || null,
     });
     return sendSuccess(res, { versions });
+  }),
+
+  send: asyncHandler(async (req, res) => {
+    const result = await quotationService.sendQuotation({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+      payload: req.body,
+    });
+    return sendSuccess(res, result, 'Quotation sent successfully');
+  }),
+
+  revise: asyncHandler(async (req, res) => {
+    const result = await quotationService.reviseQuotation({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+      payload: req.body,
+    });
+    return sendSuccess(res, result, 'Quotation revised to new draft version');
+  }),
+
+  cancel: asyncHandler(async (req, res) => {
+    const quotation = await quotationService.cancelQuotation({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+      reason: req.body?.reason || null,
+    });
+    return sendSuccess(res, { quotation }, 'Quotation cancelled');
+  }),
+
+  getLifecycle: asyncHandler(async (req, res) => {
+    const lifecycle = await quotationService.getLifecycleSummary({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+    });
+    return sendSuccess(res, lifecycle);
+  }),
+
+  listPublicLinks: asyncHandler(async (req, res) => {
+    const links = await quotationPublicLinkService.listLinks({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+    });
+    return sendSuccess(res, { links });
+  }),
+
+  createPublicLink: asyncHandler(async (req, res) => {
+    const result = await quotationPublicLinkService.generateLink({
+      quotationId: req.params.quotationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+      expiresInDays: req.body?.expiresInDays,
+      revokePrevious: req.body?.revokePrevious !== false,
+    });
+    return sendCreated(res, result, 'Customer portal link generated');
+  }),
+
+  revokePublicLink: asyncHandler(async (req, res) => {
+    const link = await quotationPublicLinkService.revokeLink({
+      quotationId: req.params.quotationId,
+      linkId: req.params.linkId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+    });
+    return sendSuccess(res, { link }, 'Customer portal link revoked');
+  }),
+
+  respondToNegotiation: asyncHandler(async (req, res) => {
+    const negotiation = await quotationService.respondToNegotiation({
+      quotationId: req.params.quotationId,
+      negotiationId: req.params.negotiationId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+      payload: req.body,
+    });
+    return sendSuccess(res, { negotiation }, 'Negotiation updated');
+  }),
+
+  processExpired: asyncHandler(async (_req, res) => {
+    const expiredCount = await processExpiredQuotations();
+    return sendSuccess(res, { expiredCount }, 'Processed expired quotations');
+  }),
+
+  changeTemplate: asyncHandler(async (req, res) => {
+    const quotation = await quotationService.changeTemplate({
+      quotationId: req.params.quotationId,
+      templateId: req.body.templateId,
+      actorUser: req.auth.user,
+      headerWorkspaceId: req.get('x-workspace-id') || null,
+    });
+    return sendSuccess(res, { quotation }, 'Quotation template updated');
   }),
 };

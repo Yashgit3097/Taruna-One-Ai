@@ -17,6 +17,7 @@ import { NotificationsPage } from '../features/notifications/pages/Notifications
 import { CreateQuotationPage } from '../features/quotations/pages/CreateQuotationPage.jsx';
 import { EditQuotationPage } from '../features/quotations/pages/EditQuotationPage.jsx';
 import { QuotationDetailsPage } from '../features/quotations/pages/QuotationDetailsPage.jsx';
+import { PublicQuotationPage } from '../features/quotations/pages/PublicQuotationPage.jsx';
 import { QuotationTemplatesPage } from '../features/quotations/pages/QuotationTemplatesPage.jsx';
 import { QuotationsPage } from '../features/quotations/pages/QuotationsPage.jsx';
 import { CalendarPage } from '../features/tasks/pages/CalendarPage.jsx';
@@ -79,8 +80,9 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public invitation route (accessible both signed-in and signed-out) */}
+        {/* Public invitation & customer quotation portal routes */}
         <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+        <Route path="/public/quotations/:token" element={<PublicQuotationPage />} />
 
         {/* Public auth routes */}
         <Route element={<PublicOnlyRoute />}>

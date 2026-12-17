@@ -10,6 +10,7 @@ import { authRoutes } from './modules/auth/routes/authRoutes.js';
 import { contactRoutes } from './modules/contacts/routes/contactRoutes.js';
 import { leadRoutes } from './modules/leads/routes/leadRoutes.js';
 import { notificationRoutes } from './modules/notifications/routes/notificationRoutes.js';
+import { publicQuotationRoutes } from './modules/quotations/routes/publicQuotationRoutes.js';
 import { quotationRoutes } from './modules/quotations/routes/quotationRoutes.js';
 import { quotationTemplateRoutes } from './modules/quotations/routes/quotationTemplateRoutes.js';
 import { taskRoutes } from './modules/tasks/routes/taskRoutes.js';
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/tasks', taskRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/public/quotations', publicQuotationRoutes);
   app.use('/api/quotations', quotationRoutes);
   app.use('/api/quotation-templates', quotationTemplateRoutes);
 

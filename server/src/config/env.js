@@ -23,6 +23,16 @@ const envSchema = z.object({
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(128).max(8192).default(2048),
   AI_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  EMAIL_PROVIDER: z.enum(['smtp', 'dev', 'disabled']).default('dev'),
+  SMTP_HOST: z.string().trim().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === 'true'),
+  SMTP_USER: z.string().trim().optional().default(''),
+  SMTP_PASS: z.string().trim().optional().default(''),
+  SMTP_FROM: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

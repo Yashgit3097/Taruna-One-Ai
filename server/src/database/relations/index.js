@@ -10,9 +10,14 @@ import {
   notifications,
   passwordResetTokens,
   quotationActivities,
+  quotationAcceptances,
   quotationCounters,
   quotationDocuments,
+  quotationEmailLogs,
   quotationItems,
+  quotationNegotiations,
+  quotationPublicLinks,
+  quotationRejections,
   quotations,
   quotationTemplates,
   quotationVersions,
@@ -291,6 +296,77 @@ export const quotationDocumentsRelations = relations(quotationDocuments, ({ one 
   }),
   generator: one(users, {
     fields: [quotationDocuments.generatedBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationPublicLinksRelations = relations(quotationPublicLinks, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationPublicLinks.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationPublicLinks.quotationId],
+    references: [quotations.id],
+  }),
+  creator: one(users, {
+    fields: [quotationPublicLinks.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationNegotiationsRelations = relations(quotationNegotiations, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationNegotiations.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationNegotiations.quotationId],
+    references: [quotations.id],
+  }),
+  resolver: one(users, {
+    fields: [quotationNegotiations.resolvedBy],
+    references: [users.id],
+  }),
+}));
+
+export const quotationAcceptancesRelations = relations(quotationAcceptances, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationAcceptances.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationAcceptances.quotationId],
+    references: [quotations.id],
+  }),
+}));
+
+export const quotationRejectionsRelations = relations(quotationRejections, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationRejections.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationRejections.quotationId],
+    references: [quotations.id],
+  }),
+}));
+
+export const quotationEmailLogsRelations = relations(quotationEmailLogs, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [quotationEmailLogs.workspaceId],
+    references: [workspaces.id],
+  }),
+  quotation: one(quotations, {
+    fields: [quotationEmailLogs.quotationId],
+    references: [quotations.id],
+  }),
+  template: one(quotationTemplates, {
+    fields: [quotationEmailLogs.templateId],
+    references: [quotationTemplates.id],
+  }),
+  sender: one(users, {
+    fields: [quotationEmailLogs.sentBy],
     references: [users.id],
   }),
 }));

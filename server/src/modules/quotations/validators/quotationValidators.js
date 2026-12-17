@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LAYOUT_KEYS, TEMPLATE_CATEGORIES } from '../constants/builtInTemplates.js';
 
 export const QUOTATION_STATUSES = Object.freeze([
   'DRAFT',
@@ -40,6 +41,7 @@ export const createQuotationSchema = z.object({
   title: z.string().trim().min(2, 'Title must be at least 2 characters').max(200),
   contactId: optionalUuid,
   leadId: optionalUuid,
+  templateId: optionalUuid,
   assignedTo: optionalUuid,
   issueDate: dateInput,
   validUntil: dateInput,
@@ -61,6 +63,7 @@ export const updateQuotationSchema = z
     title: z.string().trim().min(2).max(200).optional(),
     contactId: optionalUuid,
     leadId: optionalUuid,
+    templateId: optionalUuid,
     assignedTo: optionalUuid,
     issueDate: dateInput.optional(),
     validUntil: dateInput.optional(),
@@ -97,21 +100,82 @@ export const listQuotationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const templateLayoutConfigSchema = z
+  .object({
+    headerStyle: z.enum(['split', 'minimal', 'banner', 'technical', 'centered']).optional(),
+    footerStyle: z.enum(['standard', 'minimal', 'detailed']).optional(),
+    typography: z.enum(['clean', 'compact', 'editorial']).optional(),
+    tableStyle: z.enum(['striped', 'clean', 'grid']).optional(),
+    customerLayout: z.enum(['two_column', 'stacked', 'boxed']).optional(),
+    totalsLayout: z.enum(['boxed', 'inline', 'minimal']).optional(),
+    borderStyle: z.enum(['subtle', 'none', 'crisp']).optional(),
+    logoPosition: z.enum(['left', 'right', 'center']).optional(),
+    showPageNumbers: z.boolean().optional(),
+  })
+  .strict();
+
+export const templateVisibilityConfigSchema = z
+  .object({
+    showLogo: z.boolean().optional(),
+    showCompanyAddress: z.boolean().optional(),
+    showCustomerAddress: z.boolean().optional(),
+    showCustomerGstin: z.boolean().optional(),
+    showQuotationNumber: z.boolean().optional(),
+    showIssueDate: z.boolean().optional(),
+    showValidUntil: z.boolean().optional(),
+    showLeadReference: z.boolean().optional(),
+    showItemDescriptions: z.boolean().optional(),
+    showQuantityUnit: z.boolean().optional(),
+    showUnitPrice: z.boolean().optional(),
+    showDiscount: z.boolean().optional(),
+    showTax: z.boolean().optional(),
+    showSubtotal: z.boolean().optional(),
+    showGrandTotal: z.boolean().optional(),
+    showNotes: z.boolean().optional(),
+    showTerms: z.boolean().optional(),
+    showSignatureArea: z.boolean().optional(),
+    signatoryName: z.string().trim().max(120).optional().or(z.literal('')),
+    signatoryTitle: z.string().trim().max(120).optional().or(z.literal('')),
+  })
+  .strict();
+
+const safeLogoUrl = z
+  .string()
+  .trim()
+  .max(300_000)
+  .refine(
+    (v) =>
+      v === '' ||
+      /^https?:\/\/.+/i.test(v) ||
+      /^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/i.test(v),
+    'Logo must be an http(s) URL or PNG/JPEG data URI'
+  );
+
 export const createQuotationTemplateSchema = z.object({
   workspaceId: z.string().uuid().optional(),
   name: z.string().trim().min(2, 'Template name must be at least 2 characters').max(150),
   description: z.string().trim().max(1000).optional().or(z.literal('')),
+  category: z.enum(TEMPLATE_CATEGORIES).default('CUSTOM'),
+  layoutKey: z.enum(LAYOUT_KEYS).default('classic'),
+  isActive: z.boolean().default(true),
   isDefault: z.boolean().default(false),
-  logoUrl: z.string().trim().url().max(500).optional().or(z.literal('')),
-  primaryColor: z.string().trim().max(20).default('#0f172a'),
+  logoUrl: safeLogoUrl.optional().or(z.literal('')),
+  primaryColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Primary color must be a 6-digit hex color')
+    .default('#0f172a'),
   companyName: z.string().trim().max(200).optional().or(z.literal('')),
   companyAddress: z.string().trim().max(1000).optional().or(z.literal('')),
   companyEmail: z.string().trim().email().max(255).optional().or(z.literal('')),
   companyPhone: z.string().trim().max(40).optional().or(z.literal('')),
+  companyWebsite: z.string().trim().max(255).optional().or(z.literal('')),
   gstin: z.string().trim().max(40).optional().or(z.literal('')),
   defaultCurrency: z.string().trim().min(3).max(10).default('INR'),
   defaultNotes: z.string().trim().max(3000).optional().or(z.literal('')),
   defaultTerms: z.string().trim().max(5000).optional().or(z.literal('')),
+  layoutConfig: templateLayoutConfigSchema.optional(),
+  visibilityConfig: templateVisibilityConfigSchema.optional(),
 });
 
 export const updateQuotationTemplateSchema = createQuotationTemplateSchema

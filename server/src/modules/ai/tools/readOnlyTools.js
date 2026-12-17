@@ -381,7 +381,12 @@ export const readOnlyToolDefinitions = [
     schema: z.object({}),
     async execute(_args, ctx) {
       assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
-      const templates = await quotationTemplateService.list({ workspaceId: ctx.workspace.id });
+      const templates = await quotationTemplateService.list({
+        workspaceId: ctx.workspace.id,
+        workspace: ctx.workspace,
+        actorUserId: ctx.user.id,
+        activeOnly: true,
+      });
       const now = new Date();
       const valid = new Date(now);
       valid.setDate(valid.getDate() + 15);
@@ -393,6 +398,8 @@ export const readOnlyToolDefinitions = [
         templates: templates.map((t) => ({
           id: t.id,
           name: t.name,
+          category: t.category,
+          layoutKey: t.layoutKey,
           isDefault: t.isDefault,
           defaultCurrency: t.defaultCurrency,
           defaultNotes: t.defaultNotes,
@@ -489,6 +496,203 @@ export const readOnlyToolDefinitions = [
           templateName: d.templateName || 'Workspace Default',
           generatedBy: d.generator?.name || null,
           createdAt: d.createdAt,
+        })),
+      };
+    },
+  },
+  {
+    name: 'get_quotation_details',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'get_quotation_details',
+      description: 'Get full details and line items for a saved quotation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z.object({ quotationId: z.string().uuid() }).parse(args || {});
+      const data = await quotationService.getQuotation({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return {
+        quotation: data.quotation,
+        items: data.items,
+      };
+    },
+  },
+  {
+    name: 'get_quotation_lifecycle',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'get_quotation_lifecycle',
+      description: 'Get lifecycle status, customer acceptance/rejection, negotiations, and active portal links for a quotation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z.object({ quotationId: z.string().uuid() }).parse(args || {});
+      return quotationService.getLifecycleSummary({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+    },
+  },
+  {
+    name: 'get_quotation_negotiations',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'get_quotation_negotiations',
+      description: 'List customer negotiation/change requests for a specific quotation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          quotationId: { type: Type.STRING, description: 'Quotation UUID' },
+        },
+        required: ['quotationId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const parsed = z.object({ quotationId: z.string().uuid() }).parse(args || {});
+      const summary = await quotationService.getLifecycleSummary({
+        quotationId: parsed.quotationId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return {
+        quotationId: parsed.quotationId,
+        status: summary.status,
+        negotiations: summary.negotiations,
+      };
+    },
+  },
+  {
+    name: 'list_quotation_templates',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'list_quotation_templates',
+      description: 'List active quotation design templates (built-in and custom) available in this workspace.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          q: { type: Type.STRING, description: 'Optional search text' },
+          category: { type: Type.STRING, description: 'Optional category: CLASSIC, MODERN_MINIMAL, CORPORATE, INDUSTRIAL, ELEGANT, CUSTOM' },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const templates = await quotationTemplateService.list({
+        workspaceId: ctx.workspace.id,
+        workspace: ctx.workspace,
+        actorUserId: ctx.user.id,
+        q: args?.q || '',
+        category: args?.category || '',
+        activeOnly: true,
+      });
+      return {
+        templates: templates.map((t) => ({
+          id: t.id,
+          name: t.name,
+          description: t.description,
+          category: t.category,
+          layoutKey: t.layoutKey,
+          isDefault: t.isDefault,
+          isBuiltIn: t.isBuiltIn,
+        })),
+      };
+    },
+  },
+  {
+    name: 'list_pending_quotation_responses',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'list_pending_quotation_responses',
+      description: 'List quotations awaiting customer response (SENT, VIEWED, or NEGOTIATION).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          limit: { type: Type.INTEGER, description: 'Max quotations to return (1-25)' },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const limit = limitSchema.parse(args?.limit);
+      const [sent, viewed, negotiation] = await Promise.all([
+        quotationService.listQuotations({
+          workspaceId: ctx.workspace.id,
+          query: { status: 'SENT', sortBy: 'validUntil', sortOrder: 'asc', page: 1, limit },
+        }),
+        quotationService.listQuotations({
+          workspaceId: ctx.workspace.id,
+          query: { status: 'VIEWED', sortBy: 'validUntil', sortOrder: 'asc', page: 1, limit },
+        }),
+        quotationService.listQuotations({
+          workspaceId: ctx.workspace.id,
+          query: { status: 'NEGOTIATION', sortBy: 'validUntil', sortOrder: 'asc', page: 1, limit },
+        }),
+      ]);
+      return {
+        quotations: [...negotiation.items, ...viewed.items, ...sent.items].slice(0, limit).map((q) => ({
+          id: q.id,
+          quotationNumber: q.quotationNumber,
+          title: q.title,
+          status: q.status,
+          customerName: q.customerNameSnapshot,
+          currency: q.currency,
+          grandTotal: q.grandTotal,
+          validUntil: q.validUntil,
+        })),
+      };
+    },
+  },
+  {
+    name: 'list_expired_quotations',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'list_expired_quotations',
+      description: 'List expired quotations in the active workspace.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          limit: { type: Type.INTEGER, description: 'Max quotations to return (1-25)' },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const limit = limitSchema.parse(args?.limit);
+      const res = await quotationService.listQuotations({
+        workspaceId: ctx.workspace.id,
+        query: { status: 'EXPIRED', sortBy: 'validUntil', sortOrder: 'desc', page: 1, limit },
+      });
+      return {
+        total: res.pagination.total,
+        quotations: res.items.map((q) => ({
+          id: q.id,
+          quotationNumber: q.quotationNumber,
+          title: q.title,
+          customerName: q.customerNameSnapshot,
+          currency: q.currency,
+          grandTotal: q.grandTotal,
+          validUntil: q.validUntil,
+          expiredAt: q.expiredAt,
         })),
       };
     },
