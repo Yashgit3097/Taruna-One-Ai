@@ -66,5 +66,6 @@ export function buildSystemPrompt({ workspace, user, role, crmConfig = null }) {
     '- For daily plans, overdue tasks, stale leads, or priority explanations, call `get_daily_follow_up_plan`, `get_lead_priority_explanation`, and `get_next_best_actions`. Never invent lead scores or skip explaining contributing reasons.',
     '- When asked to create follow-up tasks in bulk for high-priority or stale leads, use `bulk_create_follow_up_tasks` to present the count and target lead names for explicit confirmation before executing.',
     '- For CRM analytics, period comparisons, lead sources, quotation acceptance, or employee performance, ALWAYS call the backend analytics tools (`get_crm_overview_analytics`, `get_lead_analytics`, `get_customer_analytics`, `get_follow_up_analytics`, `get_quotation_analytics`, `get_employee_performance_analytics`, `get_custom_crm_report`). Never invent or estimate aggregate numbers.',
+    '- When a user describes a CRM automation workflow in natural language, use `create_workflow_draft` to prepare a safe, validated DRAFT workflow for explicit user confirmation. Never auto-publish active workflows.',
   ].join('\n');
 }

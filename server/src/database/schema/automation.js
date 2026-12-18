@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -27,6 +28,10 @@ export const workspaceAutomationRules = pgTable(
     conditions: jsonb('conditions').notNull().default({}),
     actions: jsonb('actions').notNull().default([]),
     configuration: jsonb('configuration').notNull().default({}),
+    workflowStatus: varchar('workflow_status', { length: 20 }).notNull().default('ACTIVE'),
+    version: integer('version').notNull().default(1),
+    workflowDefinition: jsonb('workflow_definition'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
     isActive: boolean('is_active').notNull().default(true),
     createdBy: uuid('created_by')
       .notNull()
@@ -56,13 +61,22 @@ export const automationExecutions = pgTable(
     entityId: uuid('entity_id').notNull(),
     idempotencyKey: varchar('idempotency_key', { length: 220 }).notNull(),
     status: varchar('status', { length: 20 }).notNull().default('SUCCESS'),
+    workflowVersion: integer('workflow_version').notNull().default(1),
+    currentNodeId: varchar('current_node_id', { length: 80 }),
+    resumeAt: timestamp('resume_at', { withTimezone: true }),
+    waitConfig: jsonb('wait_config'),
+    nodeResults: jsonb('node_results').notNull().default([]),
+    retryCount: integer('retry_count').notNull().default(0),
+    maxRetries: integer('max_retries').notNull().default(3),
     result: jsonb('result').notNull().default({}),
     errorDetails: text('error_details'),
     executedAt: timestamp('executed_at', { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('automation_executions_idemp_uidx').on(table.idempotencyKey),
     index('automation_executions_ws_rule_idx').on(table.workspaceId, table.ruleId, table.executedAt),
+    index('automation_executions_waiting_idx').on(table.status, table.resumeAt),
   ]
 );
 

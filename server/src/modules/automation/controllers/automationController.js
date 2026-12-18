@@ -6,6 +6,8 @@ import { automationEngineService } from '../services/automationEngineService.js'
 import { automationRuleService } from '../services/automationRuleService.js';
 import { followUpIntelligenceService } from '../services/followUpIntelligenceService.js';
 import { recommendationService } from '../services/recommendationService.js';
+import { workflowGraphExecutor } from '../services/workflowGraphExecutor.js';
+import { workflowValidationService } from '../services/workflowValidationService.js';
 
 export const automationController = {
   getIntelligence: asyncHandler(async (req, res) => {
@@ -97,6 +99,98 @@ export const automationController = {
 
   listRuleTemplates: asyncHandler(async (_req, res) => {
     return sendSuccess(res, { templates: automationRuleService.listTemplates() });
+  }),
+
+  listWorkflowTemplates: asyncHandler(async (_req, res) => {
+    return sendSuccess(res, { templates: automationRuleService.listWorkflowTemplates() });
+  }),
+
+  getRule: asyncHandler(async (req, res) => {
+    const rule = await automationRuleService.getRule({
+      workspaceId: req.workspace.id,
+      ruleId: req.params.ruleId,
+    });
+    return sendSuccess(res, { rule });
+  }),
+
+  validateWorkflow: asyncHandler(async (req, res) => {
+    let definition = req.body?.workflowDefinition;
+    if (!definition) {
+      const rule = await automationRuleService.getRule({
+        workspaceId: req.workspace.id,
+        ruleId: req.params.ruleId,
+      });
+      definition = rule.workflowDefinition;
+    }
+    const validation = await workflowValidationService.validateWorkflow({
+      workspaceId: req.workspace.id,
+      definition,
+    });
+    return sendSuccess(res, validation);
+  }),
+
+  dryRunWorkflow: asyncHandler(async (req, res) => {
+    let definition = req.body?.workflowDefinition;
+    if (!definition) {
+      const rule = await automationRuleService.getRule({
+        workspaceId: req.workspace.id,
+        ruleId: req.params.ruleId,
+      });
+      definition = rule.workflowDefinition;
+    }
+    const result = await workflowGraphExecutor.dryRunWorkflow({
+      workspaceId: req.workspace.id,
+      definition,
+      entityType: req.body?.entityType || 'LEAD',
+      entityId: req.body?.entityId || null,
+    });
+    return sendSuccess(res, result);
+  }),
+
+  publishWorkflow: asyncHandler(async (req, res) => {
+    const rule = await automationRuleService.publishWorkflow({
+      workspaceId: req.workspace.id,
+      ruleId: req.params.ruleId,
+      actorUser: req.auth.user,
+    });
+    return sendSuccess(res, { rule }, 'Workflow published');
+  }),
+
+  pauseWorkflow: asyncHandler(async (req, res) => {
+    const rule = await automationRuleService.setWorkflowStatus({
+      workspaceId: req.workspace.id,
+      ruleId: req.params.ruleId,
+      actorUser: req.auth.user,
+      status: 'PAUSED',
+    });
+    return sendSuccess(res, { rule }, 'Workflow paused');
+  }),
+
+  archiveWorkflow: asyncHandler(async (req, res) => {
+    const rule = await automationRuleService.setWorkflowStatus({
+      workspaceId: req.workspace.id,
+      ruleId: req.params.ruleId,
+      actorUser: req.auth.user,
+      status: 'ARCHIVED',
+    });
+    return sendSuccess(res, { rule }, 'Workflow archived');
+  }),
+
+  duplicateWorkflow: asyncHandler(async (req, res) => {
+    const rule = await automationRuleService.duplicateWorkflow({
+      workspaceId: req.workspace.id,
+      ruleId: req.params.ruleId,
+      actorUser: req.auth.user,
+    });
+    return sendSuccess(res, { rule }, 'Workflow duplicated', 201);
+  }),
+
+  retryExecution: asyncHandler(async (req, res) => {
+    const result = await workflowGraphExecutor.retryExecution({
+      workspaceId: req.workspace.id,
+      executionId: req.params.executionId,
+    });
+    return sendSuccess(res, result, 'Execution retried');
   }),
 
   listRules: asyncHandler(async (req, res) => {

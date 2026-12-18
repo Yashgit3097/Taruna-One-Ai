@@ -134,3 +134,85 @@ export function useRunAutomationNow(workspaceId) {
     },
   });
 }
+
+export function useWorkflowTemplates(workspaceId) {
+  return useQuery({
+    queryKey: ['workflow-templates', workspaceId],
+    queryFn: () => automationService.listWorkflowTemplates(workspaceId),
+    enabled: Boolean(workspaceId),
+  });
+}
+
+export function useWorkflowRule(workspaceId, ruleId) {
+  return useQuery({
+    queryKey: ['workflow-rule', workspaceId, ruleId],
+    queryFn: () => automationService.getRule(workspaceId, ruleId),
+    enabled: Boolean(workspaceId) && Boolean(ruleId),
+  });
+}
+
+export function useValidateWorkflow(workspaceId, ruleId) {
+  return useMutation({
+    mutationFn: (workflowDefinition) =>
+      automationService.validateWorkflow(workspaceId, ruleId, workflowDefinition),
+  });
+}
+
+export function useDryRunWorkflow(workspaceId, ruleId) {
+  return useMutation({
+    mutationFn: (payload) => automationService.dryRunWorkflow(workspaceId, ruleId, payload),
+  });
+}
+
+export function usePublishWorkflow(workspaceId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId) => automationService.publishWorkflow(workspaceId, ruleId),
+    onSuccess: (_data, ruleId) => {
+      qc.invalidateQueries({ queryKey: automationKeys.rules(workspaceId) });
+      qc.invalidateQueries({ queryKey: ['workflow-rule', workspaceId, ruleId] });
+    },
+  });
+}
+
+export function usePauseWorkflow(workspaceId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId) => automationService.pauseWorkflow(workspaceId, ruleId),
+    onSuccess: (_data, ruleId) => {
+      qc.invalidateQueries({ queryKey: automationKeys.rules(workspaceId) });
+      qc.invalidateQueries({ queryKey: ['workflow-rule', workspaceId, ruleId] });
+    },
+  });
+}
+
+export function useArchiveWorkflow(workspaceId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId) => automationService.archiveWorkflow(workspaceId, ruleId),
+    onSuccess: (_data, ruleId) => {
+      qc.invalidateQueries({ queryKey: automationKeys.rules(workspaceId) });
+      qc.invalidateQueries({ queryKey: ['workflow-rule', workspaceId, ruleId] });
+    },
+  });
+}
+
+export function useDuplicateWorkflow(workspaceId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId) => automationService.duplicateWorkflow(workspaceId, ruleId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: automationKeys.rules(workspaceId) });
+    },
+  });
+}
+
+export function useRetryExecution(workspaceId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (executionId) => automationService.retryExecution(workspaceId, executionId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: automationKeys.rules(workspaceId) });
+    },
+  });
+}

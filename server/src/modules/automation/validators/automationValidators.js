@@ -6,11 +6,37 @@ import {
 
 const noHtml = (v) => !/[<>]/.test(String(v || ''));
 
+export const workflowDefinitionSchema = z.object({
+  schemaVersion: z.literal(1).default(1),
+  nodes: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(64),
+        kind: z.enum(['TRIGGER', 'CONDITION', 'ACTION', 'WAIT', 'END']),
+        subtype: z.string().trim().min(1).max(60),
+        label: z.string().trim().max(120).refine(noHtml, 'HTML tags are not permitted').optional(),
+        position: z.object({ x: z.coerce.number(), y: z.coerce.number() }),
+        config: z.record(z.string(), z.any()).default({}),
+      })
+    )
+    .max(50),
+  edges: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(64),
+        source: z.string().trim().min(1).max(64),
+        target: z.string().trim().min(1).max(64),
+        sourceHandle: z.enum(['next', 'yes', 'no']).default('next'),
+      })
+    )
+    .max(100),
+});
+
 export const createAutomationRuleSchema = z.object({
   templateKey: z.string().trim().max(60).optional().nullable(),
   name: z.string().trim().min(2).max(150).refine(noHtml, 'HTML tags are not permitted'),
   description: z.string().trim().max(1000).refine(noHtml, 'HTML tags are not permitted').optional().nullable(),
-  triggerType: z.enum(AUTOMATION_TRIGGERS),
+  triggerType: z.enum(AUTOMATION_TRIGGERS).default('LEAD_CREATED'),
   conditions: z
     .object({
       requireNoOpenTask: z.boolean().optional(),
@@ -27,9 +53,11 @@ export const createAutomationRuleSchema = z.object({
         dueInDays: z.coerce.number().int().min(0).max(90).optional(),
       })
     )
-    .min(1, 'At least one action is required')
-    .max(5),
+    .max(5)
+    .default([]),
   configuration: z.record(z.string(), z.any()).default({}),
+  workflowStatus: z.enum(['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED']).optional(),
+  workflowDefinition: workflowDefinitionSchema.nullable().optional(),
   isActive: z.boolean().default(true),
 });
 
@@ -52,6 +80,16 @@ export const dismissRecommendationSchema = z.object({
 
 export const ruleIdParamSchema = z.object({
   ruleId: z.string().uuid('Invalid rule ID'),
+});
+
+export const executionIdParamSchema = z.object({
+  executionId: z.string().uuid('Invalid execution ID'),
+});
+
+export const dryRunWorkflowSchema = z.object({
+  workflowDefinition: workflowDefinitionSchema.optional(),
+  entityType: z.enum(['LEAD', 'CONTACT', 'QUOTATION', 'TASK']).default('LEAD'),
+  entityId: z.string().uuid().optional().nullable(),
 });
 
 export const entityIdParamSchema = z.object({

@@ -10,6 +10,7 @@ import {
   workspaces,
 } from '../../../database/schema/index.js';
 import { followUpIntelligenceService } from './followUpIntelligenceService.js';
+import { workflowGraphExecutor } from './workflowGraphExecutor.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -54,6 +55,32 @@ export const automationEngineService = {
 
     const results = [];
     for (const rule of rules) {
+      if (rule.workflowStatus === 'ARCHIVED' || rule.workflowStatus === 'DRAFT' || rule.workflowStatus === 'PAUSED') {
+        continue;
+      }
+      if (rule.workflowDefinition?.nodes?.length > 0) {
+        try {
+          const graphOutcome = await workflowGraphExecutor.executeGraph({
+            rule,
+            triggerType,
+            triggerEventId,
+            entityType,
+            entityId,
+            context,
+          });
+          results.push(graphOutcome);
+        } catch (err) {
+          logger.error('Visual workflow execution failed', {
+            ruleId: rule.id,
+            workspaceId,
+            triggerType,
+            message: err.message,
+          });
+          results.push({ ruleId: rule.id, status: 'FAILED', error: err.message });
+        }
+        continue;
+      }
+
       const idempotencyKey = `${rule.id}:${triggerEventId}`.slice(0, 220);
 
       try {
@@ -235,6 +262,10 @@ export const automationEngineService = {
   },
 
   async runScheduledAutomations(now = new Date()) {
+    await workflowGraphExecutor.resumeWaitingExecutions(now).catch((err) => {
+      logger.error('Failed resuming waiting workflow executions', { message: err.message });
+    });
+
     const scheduledTypes = [
       'LEAD_INACTIVE',
       'TASK_OVERDUE',

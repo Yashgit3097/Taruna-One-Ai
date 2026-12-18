@@ -8,7 +8,9 @@ import {
   convertRecommendationSchema,
   createAutomationRuleSchema,
   dismissRecommendationSchema,
+  dryRunWorkflowSchema,
   entityIdParamSchema,
+  executionIdParamSchema,
   ruleIdParamSchema,
   updateAutomationRuleSchema,
 } from '../validators/automationValidators.js';
@@ -61,6 +63,68 @@ workspaceAutomationRoutes.get(
   '/templates',
   requireWorkspaceContext(PERMISSIONS.AUTOMATION_READ),
   automationController.listRuleTemplates
+);
+
+workspaceAutomationRoutes.get(
+  '/workflow-templates',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_READ),
+  automationController.listWorkflowTemplates
+);
+
+workspaceAutomationRoutes.get(
+  '/:ruleId',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_READ),
+  validate({ params: ruleIdParamSchema }),
+  automationController.getRule
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/validate',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_READ),
+  validate({ params: ruleIdParamSchema }),
+  automationController.validateWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/dry-run',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_READ),
+  validate({ params: ruleIdParamSchema, body: dryRunWorkflowSchema }),
+  automationController.dryRunWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/publish',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_MANAGE),
+  validate({ params: ruleIdParamSchema }),
+  automationController.publishWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/pause',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_MANAGE),
+  validate({ params: ruleIdParamSchema }),
+  automationController.pauseWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/archive',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_MANAGE),
+  validate({ params: ruleIdParamSchema }),
+  automationController.archiveWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/:ruleId/duplicate',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_MANAGE),
+  validate({ params: ruleIdParamSchema }),
+  automationController.duplicateWorkflow
+);
+
+workspaceAutomationRoutes.post(
+  '/executions/:executionId/retry',
+  requireWorkspaceContext(PERMISSIONS.AUTOMATION_MANAGE),
+  validate({ params: executionIdParamSchema }),
+  automationController.retryExecution
 );
 
 workspaceAutomationRoutes.get(

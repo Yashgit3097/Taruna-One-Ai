@@ -105,4 +105,81 @@ export const automationService = {
     );
     return res.data;
   },
+
+  async listWorkflowTemplates(workspaceId) {
+    const res = await apiClient.get('/workspace/automation-rules/workflow-templates', {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+    return res.data.templates || [];
+  },
+
+  async getRule(workspaceId, ruleId) {
+    const res = await apiClient.get(`/workspace/automation-rules/${ruleId}`, {
+      headers: { 'X-Workspace-Id': workspaceId },
+    });
+    return res.data.rule;
+  },
+
+  async validateWorkflow(workspaceId, ruleId, workflowDefinition) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/validate`,
+      { workflowDefinition },
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data;
+  },
+
+  async dryRunWorkflow(workspaceId, ruleId, payload) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/dry-run`,
+      payload,
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data;
+  },
+
+  async publishWorkflow(workspaceId, ruleId) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/publish`,
+      {},
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data.rule;
+  },
+
+  async pauseWorkflow(workspaceId, ruleId) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/pause`,
+      {},
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data.rule;
+  },
+
+  async archiveWorkflow(workspaceId, ruleId) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/archive`,
+      {},
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data.rule;
+  },
+
+  async duplicateWorkflow(workspaceId, ruleId) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/${ruleId}/duplicate`,
+      {},
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data.rule;
+  },
+
+  async retryExecution(workspaceId, executionId) {
+    const res = await apiClient.post(
+      `/workspace/automation-rules/executions/${executionId}/retry`,
+      {},
+      { headers: { 'X-Workspace-Id': workspaceId } }
+    );
+    return res.data;
+  },
 };

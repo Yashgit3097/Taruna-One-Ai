@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { hasPermission, PERMISSIONS } from '../../../common/auth/permissions.js';
 import { BadRequestError, ForbiddenError } from '../../../common/errors/AppError.js';
 import { contactService } from '../../contacts/services/contactService.js';
+import { automationRuleService } from '../../automation/services/automationRuleService.js';
+import { workflowValidationService } from '../../automation/services/workflowValidationService.js';
+import { workflowDefinitionSchema } from '../../automation/validators/automationValidators.js';
 import { followUpIntelligenceService } from '../../automation/services/followUpIntelligenceService.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { quotationCalculationService } from '../../quotations/services/quotationCalculationService.js';
@@ -1196,6 +1199,80 @@ export const actionToolDefinitions = [
         message: `Created ${createdIds.length} follow-up tasks.`,
         createdCount: createdIds.length,
         createdIds,
+      };
+    },
+  },
+  {
+    name: 'create_workflow_draft',
+    permission: PERMISSIONS.AUTOMATION_MANAGE,
+    declaration: {
+      name: 'create_workflow_draft',
+      description: 'Create a validated visual CRM workflow draft (always saved as DRAFT, never auto-published). Requires explicit user confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          description: { type: Type.STRING },
+          workflowDefinition: {
+            type: Type.OBJECT,
+            description: 'Validated workflow graph with schemaVersion: 1, nodes, and edges',
+          },
+        },
+        required: ['name', 'workflowDefinition'],
+      },
+    },
+    async buildPreview(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.AUTOMATION_MANAGE);
+      const parsed = z
+        .object({
+          name: z.string().trim().min(2).max(150),
+          description: z.string().trim().max(1000).optional(),
+          workflowDefinition: workflowDefinitionSchema,
+        })
+        .parse(args);
+
+      const validation = await workflowValidationService.validateWorkflow({
+        workspaceId: ctx.workspace.id,
+        definition: parsed.workflowDefinition,
+      });
+      if (!validation.valid) {
+        throw new BadRequestError(`Workflow validation failed: ${validation.errors.join(' ')}`);
+      }
+
+      const trig = parsed.workflowDefinition.nodes.find((n) => n.kind === 'TRIGGER');
+      return {
+        actionType: 'CREATE_WORKFLOW_DRAFT',
+        title: `Save Draft Workflow "${parsed.name}"`,
+        summary: `Create DRAFT workflow "${parsed.name}" with ${parsed.workflowDefinition.nodes.length} nodes (Trigger: ${trig?.subtype}).`,
+        actionPayload: parsed,
+        previewData: {
+          summary: `Save Draft Workflow "${parsed.name}"`,
+          fields: {
+            Name: parsed.name,
+            Trigger: trig?.subtype || 'LEAD_CREATED',
+            Nodes: String(parsed.workflowDefinition.nodes.length),
+            Status: 'DRAFT (requires manual publish)',
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.AUTOMATION_MANAGE);
+      const rule = await automationRuleService.createRule({
+        workspaceId: ctx.workspace.id,
+        actorUser: ctx.user,
+        payload: {
+          name: payload.name,
+          description: payload.description || null,
+          workflowStatus: 'DRAFT',
+          workflowDefinition: payload.workflowDefinition,
+        },
+      });
+      return {
+        message: `Draft workflow "${rule.name}" created. Open Visual Workflow Builder to test and publish.`,
+        entityType: 'WORKFLOW',
+        entityId: rule.id,
+        rule,
       };
     },
   },
