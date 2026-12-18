@@ -113,6 +113,32 @@ export const pricingConfigSchema = z.object({
   allowCustomModel: z.boolean().default(true),
 });
 
+export const automationConfigSchema = z.object({
+  staleLeadDays: z.coerce.number().int().min(1).max(180).optional(),
+  newLeadGraceDays: z.coerce.number().int().min(0).max(60).optional(),
+  quotationNoResponseDays: z.coerce.number().int().min(1).max(60).optional(),
+  renewalLookaheadDays: z.coerce.number().int().min(1).max(180).optional(),
+  renewalDateFieldKey: z.string().trim().max(80).nullable().optional(),
+  allowOverdueEscalation: z.boolean().optional(),
+  scoringWeights: z
+    .object({
+      overdueTask: z.coerce.number().int().min(0).max(50).optional(),
+      staleInteraction: z.coerce.number().int().min(0).max(50).optional(),
+      awaitingQuote: z.coerce.number().int().min(0).max(50).optional(),
+      highPriority: z.coerce.number().int().min(0).max(50).optional(),
+      mediumPriority: z.coerce.number().int().min(0).max(50).optional(),
+      pendingTask: z.coerce.number().int().min(0).max(50).optional(),
+      highValueLead: z.coerce.number().int().min(0).max(50).optional(),
+    })
+    .optional(),
+  priorityThresholds: z
+    .object({
+      high: z.coerce.number().int().min(10).max(200).optional(),
+      medium: z.coerce.number().int().min(5).max(150).optional(),
+    })
+    .optional(),
+});
+
 export const updateCrmProfileSchema = z
   .object({
     industryKey: z.enum(INDUSTRY_KEYS).optional(),
@@ -121,6 +147,7 @@ export const updateCrmProfileSchema = z
     productsOrServices: safeText(2000).optional().nullable(),
     terminology: terminologySchema.partial().optional(),
     pricingConfig: pricingConfigSchema.partial().optional(),
+    automationConfig: automationConfigSchema.optional(),
     aiContext: safeText(3000).optional().nullable(),
   })
   .refine((d) => Object.keys(d).length > 0, 'At least one profile field is required');

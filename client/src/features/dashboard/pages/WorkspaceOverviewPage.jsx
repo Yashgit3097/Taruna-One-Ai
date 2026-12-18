@@ -16,6 +16,7 @@ import { formatDateTime } from '../../../utils/formatters.js';
 import { TaskFormModal } from '../../tasks/components/TaskFormModal.jsx';
 import { STATUS_META } from '../../tasks/constants/taskOptions.js';
 import { useTasks } from '../../tasks/hooks/useTasks.js';
+import { useWorkspaceIntelligence } from '../../automation/hooks/useAutomation.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
 
 export function WorkspaceOverviewPage() {
@@ -27,8 +28,11 @@ export function WorkspaceOverviewPage() {
   const canReadTasks = permissions.includes('tasks.read');
   const canCreateTask = permissions.includes('tasks.create');
   const canAssignTask = permissions.includes('tasks.assign');
+  const canReadFollowUps = permissions.includes('follow_ups.read');
 
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
+
+  const { data: intel } = useWorkspaceIntelligence(workspaceId, canReadFollowUps);
 
   const { data: tasksData } = useTasks(
     workspaceId,
@@ -243,6 +247,71 @@ export function WorkspaceOverviewPage() {
           </Card>
         )}
       </div>
+
+      {/* CRM Follow-up Intelligence */}
+      {canReadFollowUps && intel && (
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                CRM Follow-up Intelligence
+              </h2>
+              <p className="text-xs text-slate-500">
+                Leads needing attention, stale opportunities, and quotations awaiting customer response.
+              </p>
+            </div>
+            <Link to={`/w/${workspaceId}/follow-ups`}>
+              <Button variant="secondary" size="sm">
+                Open Follow-up Inbox
+              </Button>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="text-xs text-slate-500">Follow-ups Today</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{intel.counts?.today ?? 0}</p>
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="text-xs text-slate-500">Overdue</p>
+              <p className="mt-1 text-xl font-semibold text-red-600">{intel.counts?.overdue ?? 0}</p>
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="text-xs text-slate-500">Stale Leads</p>
+              <p className="mt-1 text-xl font-semibold text-amber-600">{intel.counts?.staleLeads ?? 0}</p>
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="text-xs text-slate-500">Awaiting Quote Reply</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{intel.counts?.awaitingQuotations ?? 0}</p>
+            </div>
+          </div>
+
+          {intel.prioritizedLeads?.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Top Prioritized Leads
+              </p>
+              <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+                {intel.prioritizedLeads.slice(0, 4).map((l) => (
+                  <Link
+                    key={l.id}
+                    to={`/w/${workspaceId}/leads/${l.id}`}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs hover:bg-slate-50"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 truncate">{l.title}</p>
+                      <p className="text-slate-500 truncate">{l.reasons?.[0]}</p>
+                    </div>
+                    <Badge tone={l.category === 'HIGH' ? 'danger' : l.category === 'MEDIUM' ? 'warning' : 'neutral'}>
+                      {l.category} ({l.score})
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       <TaskFormModal
         open={quickTaskOpen}

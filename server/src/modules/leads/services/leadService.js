@@ -11,6 +11,7 @@ import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepos
 import { crmConfigService } from '../../crmConfig/services/crmConfigService.js';
 import { customFieldValidationService } from '../../crmConfig/services/customFieldValidationService.js';
 import { taskRepository } from '../../tasks/repositories/taskRepository.js';
+import { automationEngineService } from '../../automation/services/automationEngineService.js';
 import { assertWorkspaceAccess } from '../../workspaces/middleware/requireWorkspaceContext.js';
 import { workspaceRepository } from '../../workspaces/repositories/workspaceRepository.js';
 import { toLeadDto } from '../mappers/leadMapper.js';
@@ -120,6 +121,22 @@ export const leadService = {
     });
 
     const full = await leadRepository.findByIdWithRelations(created.id);
+    await automationEngineService
+      .dispatchTrigger({
+        workspaceId,
+        triggerType: 'LEAD_CREATED',
+        triggerEventId: `lead_created:${created.id}`,
+        entityType: 'LEAD',
+        entityId: created.id,
+        context: {
+          entityTitle: created.title,
+          ownerUserId: created.assignedTo || actorUser.id,
+          contactId: created.contactId,
+          stage: created.status,
+          suggestedTitle: `First follow-up: ${created.title}`,
+        },
+      })
+      .catch(() => {});
     return toLeadDto(full.lead, full.assignee, full.contact);
   },
 
@@ -271,6 +288,24 @@ export const leadService = {
     });
 
     const updated = await leadRepository.findByIdWithRelations(leadId);
+    if (statusChanged) {
+      await automationEngineService
+        .dispatchTrigger({
+          workspaceId: existing.workspaceId,
+          triggerType: 'LEAD_STAGE_CHANGED',
+          triggerEventId: `lead_stage:${leadId}:${patch.status}:${Date.now()}`,
+          entityType: 'LEAD',
+          entityId: leadId,
+          context: {
+            entityTitle: existing.title,
+            ownerUserId: updated.lead.assignedTo || actorUser.id,
+            contactId: existing.contactId,
+            stage: patch.status,
+            suggestedTitle: `Follow up (${patch.status}): ${existing.title}`,
+          },
+        })
+        .catch(() => {});
+    }
     return toLeadDto(updated.lead, updated.assignee, updated.contact);
   },
 
@@ -308,6 +343,24 @@ export const leadService = {
     }
 
     const updated = await leadRepository.findByIdWithRelations(leadId);
+    if (existing.status !== status) {
+      await automationEngineService
+        .dispatchTrigger({
+          workspaceId: existing.workspaceId,
+          triggerType: 'LEAD_STAGE_CHANGED',
+          triggerEventId: `lead_stage:${leadId}:${status}:${Date.now()}`,
+          entityType: 'LEAD',
+          entityId: leadId,
+          context: {
+            entityTitle: existing.title,
+            ownerUserId: updated.lead.assignedTo || actorUser.id,
+            contactId: existing.contactId,
+            stage: status,
+            suggestedTitle: `Follow up (${status}): ${existing.title}`,
+          },
+        })
+        .catch(() => {});
+    }
     return toLeadDto(updated.lead, updated.assignee, updated.contact);
   },
 

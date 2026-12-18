@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hasPermission, PERMISSIONS } from '../../../common/auth/permissions.js';
 import { BadRequestError, ForbiddenError } from '../../../common/errors/AppError.js';
 import { contactService } from '../../contacts/services/contactService.js';
+import { followUpIntelligenceService } from '../../automation/services/followUpIntelligenceService.js';
 import { leadService } from '../../leads/services/leadService.js';
 import { quotationCalculationService } from '../../quotations/services/quotationCalculationService.js';
 import { quotationDocumentService } from '../../quotations/services/quotationDocumentService.js';
@@ -1094,6 +1095,107 @@ export const actionToolDefinitions = [
         message: 'Quotation template updated.',
         entityType: 'QUOTATION',
         entityId: payload.quotationId,
+      };
+    },
+  },
+  {
+    name: 'bulk_create_follow_up_tasks',
+    permission: PERMISSIONS.TASKS_CREATE,
+    declaration: {
+      name: 'bulk_create_follow_up_tasks',
+      description: 'Prepare follow-up tasks for high-priority or stale leads that currently have no open follow-up task. Always requires confirmation.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          filterMode: {
+            type: Type.STRING,
+            enum: ['HIGH_PRIORITY_NO_TASK', 'STALE_LEADS'],
+            description: 'Which eligible leads to target',
+          },
+          dueInDays: { type: Type.INTEGER, description: 'Days from today for task due date (0-30, default 1)' },
+          taskType: { type: Type.STRING, enum: ['CALL', 'EMAIL', 'MEETING', 'FOLLOW_UP'] },
+          maxCount: { type: Type.INTEGER, description: 'Max tasks to propose (1-15, default 10)' },
+        },
+      },
+    },
+    async buildPreview(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.TASKS_CREATE);
+      const parsed = z
+        .object({
+          filterMode: z.enum(['HIGH_PRIORITY_NO_TASK', 'STALE_LEADS']).default('HIGH_PRIORITY_NO_TASK'),
+          dueInDays: z.coerce.number().int().min(0).max(30).default(1),
+          taskType: z.enum(['CALL', 'EMAIL', 'MEETING', 'FOLLOW_UP']).default('FOLLOW_UP'),
+          maxCount: z.coerce.number().int().min(1).max(15).default(10),
+        })
+        .parse(args || {});
+
+      const intel = await followUpIntelligenceService.getWorkspaceIntelligence({
+        workspace: ctx.workspace,
+      });
+
+      const candidates = (
+        parsed.filterMode === 'STALE_LEADS' ? intel.staleLeads : intel.prioritizedLeads
+      )
+        .filter((l) =>
+          parsed.filterMode === 'STALE_LEADS'
+            ? true
+            : l.category === 'HIGH' && l.reasons.some((r) => r.includes('No upcoming follow-up'))
+        )
+        .slice(0, parsed.maxCount);
+
+      if (candidates.length === 0) {
+        throw new BadRequestError('No eligible leads found that need follow-up tasks.');
+      }
+
+      const dueAt = new Date(Date.now() + parsed.dueInDays * 24 * 60 * 60 * 1000).toISOString();
+      const targetTasks = candidates.map((l) => ({
+        leadId: l.id,
+        leadTitle: l.title,
+        title: `Follow up: ${l.title}`,
+        taskType: parsed.taskType,
+        priority: l.category === 'HIGH' ? 'HIGH' : 'MEDIUM',
+        assignedTo: l.assignedTo || ctx.user.id,
+        dueAt,
+      }));
+
+      return {
+        actionType: 'BULK_CREATE_FOLLOW_UP_TASKS',
+        title: `Create ${targetTasks.length} follow-up tasks`,
+        summary: `Prepare ${targetTasks.length} ${parsed.taskType.toLowerCase()} tasks for eligible leads.`,
+        actionPayload: { targetTasks },
+        previewData: {
+          summary: `Create ${targetTasks.length} follow-up tasks`,
+          fields: {
+            Count: String(targetTasks.length),
+            'Target Leads': targetTasks.map((t) => t.leadTitle).join(', '),
+            'Task Type': parsed.taskType,
+          },
+        },
+      };
+    },
+    async execute(payload, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.TASKS_CREATE);
+      const createdIds = [];
+      for (const item of payload.targetTasks || []) {
+        const res = await taskService.createTask({
+          workspaceId: ctx.workspace.id,
+          actorUser: ctx.user,
+          actorRole: ctx.role,
+          payload: {
+            title: item.title,
+            taskType: item.taskType,
+            priority: item.priority,
+            relatedLeadId: item.leadId,
+            assignedTo: item.assignedTo,
+            dueAt: item.dueAt,
+          },
+        });
+        createdIds.push(res.id);
+      }
+      return {
+        message: `Created ${createdIds.length} follow-up tasks.`,
+        createdCount: createdIds.length,
+        createdIds,
       };
     },
   },

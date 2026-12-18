@@ -16,6 +16,7 @@ import { Alert } from '../../../components/feedback/Alert.jsx';
 import { Spinner } from '../../../components/feedback/Spinner.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { RecommendedActionsCard } from '../../automation/components/RecommendedActionsCard.jsx';
 import { Card } from '../../../components/ui/Card.jsx';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.jsx';
 import { formatCurrency, formatDate, formatDateTime } from '../../../utils/formatters.js';
@@ -271,6 +272,12 @@ export function LeadDetailPage() {
 
         {/* Right: Description & Activity Timeline */}
         <div className="space-y-6 lg:col-span-2">
+          <RecommendedActionsCard
+            workspaceId={workspaceId}
+            entityType="LEAD"
+            entityId={leadId}
+            canCreateTask={canCreateTask}
+          />
           <Card className="p-5">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
               Description

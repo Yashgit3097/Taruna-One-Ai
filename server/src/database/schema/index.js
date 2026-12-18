@@ -32,3 +32,8 @@ export {
   workspaceCrmProfiles,
   workspaceLeadStages,
 } from './workspaceCrmConfig.js';
+export {
+  automationExecutions,
+  followUpRecommendations,
+  workspaceAutomationRules,
+} from './automation.js';

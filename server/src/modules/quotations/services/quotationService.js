@@ -11,6 +11,7 @@ import {
   NotFoundError,
 } from '../../../common/errors/AppError.js';
 import { contactRepository } from '../../contacts/repositories/contactRepository.js';
+import { automationEngineService } from '../../automation/services/automationEngineService.js';
 import { crmConfigRepository } from '../../crmConfig/repositories/crmConfigRepository.js';
 import { customFieldValidationService } from '../../crmConfig/services/customFieldValidationService.js';
 import { leadRepository } from '../../leads/repositories/leadRepository.js';
@@ -722,6 +723,23 @@ export const quotationService = {
 
         return { quotation: sentQuotation, publicLink };
       });
+
+      await automationEngineService
+        .dispatchTrigger({
+          workspaceId: existing.workspaceId,
+          triggerType: 'QUOTATION_SENT',
+          triggerEventId: `quotation_sent:${existing.id}:v${existing.currentVersion}`,
+          entityType: 'QUOTATION',
+          entityId: existing.id,
+          context: {
+            entityTitle: `${existing.quotationNumber} (${existing.customerNameSnapshot || 'Customer'})`,
+            ownerUserId: existing.assignedTo || existing.createdBy || actorUser.id,
+            leadId: existing.leadId,
+            contactId: existing.contactId,
+            suggestedTitle: `Follow up on quotation ${existing.quotationNumber}`,
+          },
+        })
+        .catch(() => {});
 
       return {
         quotation: updated.quotation,

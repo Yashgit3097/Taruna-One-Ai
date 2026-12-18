@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Contact,
   FileText,
+  Inbox,
   Kanban,
   LayoutDashboard,
   LogOut,
@@ -15,6 +16,7 @@ import {
   Sparkles,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { Spinner } from '../feedback/Spinner.jsx';
 import { Alert } from '../feedback/Alert.jsx';
@@ -69,6 +71,8 @@ export function WorkspaceShell() {
   const canReadContacts = permissions.includes('contacts.read');
   const canReadLeads = permissions.includes('leads.read');
   const canReadTasks = permissions.includes('tasks.read');
+  const canReadFollowUps = permissions.includes('follow_ups.read');
+  const canReadAutomation = permissions.includes('automation.read');
   const canReadQuotations = permissions.includes('quotations.read');
   const canUseAI = permissions.includes('ai.use');
 
@@ -91,6 +95,12 @@ export function WorkspaceShell() {
           { to: `/w/${workspaceId}/tasks`, label: 'Tasks', icon: CheckSquare },
           { to: `/w/${workspaceId}/calendar`, label: 'Calendar', icon: Calendar },
         ]
+      : []),
+    ...(canReadFollowUps
+      ? [{ to: `/w/${workspaceId}/follow-ups`, label: 'Follow-up Inbox', icon: Inbox }]
+      : []),
+    ...(canReadAutomation
+      ? [{ to: `/w/${workspaceId}/automation`, label: 'Automation', icon: Zap }]
       : []),
     { to: `/w/${workspaceId}/members`, label: 'Team Members', icon: Users },
     ...(canUpdateSettings

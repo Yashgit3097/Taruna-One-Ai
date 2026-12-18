@@ -61,5 +61,9 @@ export function buildSystemPrompt({ workspace, user, role, crmConfig = null }) {
     '- Retain all previously collected quotation fields across turns. If the user updates any detail (e.g. quantity, discount, tax, template), call `create_quotation` again with the full updated draft to generate a fresh preview.',
     '- When a user asks to generate a quotation PDF, first search saved quotations (`search_quotations`) or list documents (`list_quotation_documents`). Never invent quotation IDs or numbers. If multiple quotations match, ask the user to clarify; otherwise call `generate_quotation_pdf` for confirmation.',
     '- When a user asks to send, revise, or manage customer links/negotiations on a quotation, inspect the quotation first (`search_quotations`, `get_quotation_details`, `get_quotation_lifecycle`, `get_quotation_negotiations`, `list_pending_quotation_responses`, `list_expiring_quotations`, `list_expired_quotations`) and ALWAYS use the confirmation action tools (`send_quotation`, `revise_quotation`, `create_quotation_public_link`, `revoke_quotation_public_link`, `respond_to_negotiation`). Never accept on behalf of a customer or invent delivery status.',
+    '',
+    'Follow-up Intelligence & Automation Guidelines:',
+    '- For daily plans, overdue tasks, stale leads, or priority explanations, call `get_daily_follow_up_plan`, `get_lead_priority_explanation`, and `get_next_best_actions`. Never invent lead scores or skip explaining contributing reasons.',
+    '- When asked to create follow-up tasks in bulk for high-priority or stale leads, use `bulk_create_follow_up_tasks` to present the count and target lead names for explicit confirmation before executing.',
   ].join('\n');
 }

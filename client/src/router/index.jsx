@@ -8,6 +8,8 @@ import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
 import { AIWorkspacePage } from '../features/ai/pages/AIWorkspacePage.jsx';
+import { AutomationRulesPage } from '../features/automation/pages/AutomationRulesPage.jsx';
+import { FollowUpInboxPage } from '../features/automation/pages/FollowUpInboxPage.jsx';
 import { WorkspaceOverviewPage } from '../features/dashboard/pages/WorkspaceOverviewPage.jsx';
 import { ContactDetailPage } from '../features/contacts/pages/ContactDetailPage.jsx';
 import { ContactsPage } from '../features/contacts/pages/ContactsPage.jsx';
@@ -113,6 +115,8 @@ export function AppRouter() {
             <Route path="quotations/:quotationId" element={<QuotationDetailsPage />} />
             <Route path="quotations/:quotationId/edit" element={<EditQuotationPage />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="follow-ups" element={<FollowUpInboxPage />} />
+            <Route path="automation" element={<AutomationRulesPage />} />
             <Route path="tasks/:taskId" element={<TaskDetailPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="notifications" element={<NotificationsPage />} />

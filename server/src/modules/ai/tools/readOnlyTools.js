@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { hasPermission, PERMISSIONS } from '../../../common/auth/permissions.js';
 import { ForbiddenError } from '../../../common/errors/AppError.js';
 import { contactService } from '../../contacts/services/contactService.js';
+import { followUpIntelligenceService } from '../../automation/services/followUpIntelligenceService.js';
+import { recommendationService } from '../../automation/services/recommendationService.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
 import { crmConfigService } from '../../crmConfig/services/crmConfigService.js';
 import { leadService } from '../../leads/services/leadService.js';
@@ -781,6 +783,76 @@ export const readOnlyToolDefinitions = [
     async execute(_args, ctx) {
       assertPerm(ctx.role, PERMISSIONS.WORKSPACE_READ);
       return crmConfigService.getWorkspaceConfig(ctx.workspace.id);
+    },
+  },
+  {
+    name: 'get_daily_follow_up_plan',
+    permission: PERMISSIONS.FOLLOW_UPS_READ,
+    declaration: {
+      name: 'get_daily_follow_up_plan',
+      description: 'Get today\'s follow-ups, overdue tasks, stale leads, quotations awaiting customer response, upcoming renewals, and top prioritized leads.',
+      parameters: { type: Type.OBJECT, properties: {} },
+    },
+    async execute(_args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.FOLLOW_UPS_READ);
+      return followUpIntelligenceService.getWorkspaceIntelligence({
+        workspace: ctx.workspace,
+      });
+    },
+  },
+  {
+    name: 'get_lead_priority_explanation',
+    permission: PERMISSIONS.LEADS_READ,
+    declaration: {
+      name: 'get_lead_priority_explanation',
+      description: 'Get the deterministic priority score, category, and contributing reasons for a specific lead.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          leadId: { type: Type.STRING, description: 'Lead UUID' },
+        },
+        required: ['leadId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.LEADS_READ);
+      const { leadId } = z.object({ leadId: z.string().uuid() }).parse(args);
+      const leadRes = await leadService.getLead({
+        leadId,
+        actorUser: ctx.user,
+        headerWorkspaceId: ctx.workspace.id,
+      });
+      return followUpIntelligenceService.getLeadPriority({
+        workspaceId: ctx.workspace.id,
+        lead: leadRes.lead,
+      });
+    },
+  },
+  {
+    name: 'get_next_best_actions',
+    permission: PERMISSIONS.FOLLOW_UPS_READ,
+    declaration: {
+      name: 'get_next_best_actions',
+      description: 'Get industry-aware Next Best Action recommendations for a lead or contact.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          entityType: { type: Type.STRING, enum: ['LEAD', 'CONTACT'] },
+          entityId: { type: Type.STRING, description: 'Lead or Contact UUID' },
+        },
+        required: ['entityType', 'entityId'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.FOLLOW_UPS_READ);
+      const parsed = z
+        .object({ entityType: z.enum(['LEAD', 'CONTACT']), entityId: z.string().uuid() })
+        .parse(args);
+      return recommendationService.getEntityRecommendations({
+        workspace: ctx.workspace,
+        entityType: parsed.entityType,
+        entityId: parsed.entityId,
+      });
     },
   },
 ];

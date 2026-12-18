@@ -61,6 +61,9 @@ export const PERMISSIONS = Object.freeze({
   QUOTATIONS_CANCEL: 'quotations.cancel',
   QUOTATIONS_REVISE: 'quotations.revise',
   QUOTATIONS_TEMPLATES_MANAGE: 'quotations.templates.manage',
+  FOLLOW_UPS_READ: 'follow_ups.read',
+  AUTOMATION_READ: 'automation.read',
+  AUTOMATION_MANAGE: 'automation.manage',
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -101,6 +104,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.QUOTATIONS_REJECT,
     PERMISSIONS.QUOTATIONS_CANCEL,
     PERMISSIONS.QUOTATIONS_REVISE,
+    PERMISSIONS.FOLLOW_UPS_READ,
+    PERMISSIONS.AUTOMATION_READ,
   ]),
   [ROLES.MEMBER]: new Set([
     PERMISSIONS.WORKSPACE_READ,
@@ -129,6 +134,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.QUOTATIONS_READ,
     PERMISSIONS.QUOTATIONS_CREATE,
     PERMISSIONS.QUOTATIONS_UPDATE,
+    PERMISSIONS.FOLLOW_UPS_READ,
   ]),
 });
 

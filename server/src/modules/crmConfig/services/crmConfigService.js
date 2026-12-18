@@ -1,5 +1,6 @@
 import { env } from '../../../config/env.js';
 import { db } from '../../../database/db.js';
+import { mergeAutomationConfig } from '../../automation/constants/automationDefaults.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../common/errors/AppError.js';
 import { logger } from '../../../common/logger/logger.js';
 import { createGeminiProvider } from '../../ai/providers/geminiProvider.js';
@@ -61,6 +62,7 @@ export const crmConfigService = {
 
     const terminology = { ...DEFAULT_TERMINOLOGY, ...(profile?.terminology || {}) };
     const pricingConfig = { ...DEFAULT_PRICING_CONFIG, ...(profile?.pricingConfig || {}) };
+    const automationConfig = mergeAutomationConfig(profile?.automationConfig || {});
     const activeStages = stages.filter((s) => s.isActive !== false);
     const activeActivities = activities.filter((a) => a.isActive !== false);
 
@@ -73,12 +75,14 @@ export const crmConfigService = {
         productsOrServices: null,
         terminology,
         pricingConfig,
+        automationConfig,
         aiContext: null,
         configurationVersion: 0,
         setupCompleted: false,
       },
       terminology,
       pricingConfig,
+      automationConfig,
       contactFields: allFields.filter((f) => f.entityType === 'CONTACT'),
       leadFields: allFields.filter((f) => f.entityType === 'LEAD'),
       quotationFields: allFields.filter((f) => f.entityType === 'QUOTATION'),
@@ -97,6 +101,9 @@ export const crmConfigService = {
     const mergedPricingConfig = payload.pricingConfig
       ? { ...DEFAULT_PRICING_CONFIG, ...(existing?.pricingConfig || {}), ...payload.pricingConfig }
       : existing?.pricingConfig || DEFAULT_PRICING_CONFIG;
+    const mergedAutomationConfig = payload.automationConfig
+      ? mergeAutomationConfig({ ...(existing?.automationConfig || {}), ...payload.automationConfig })
+      : mergeAutomationConfig(existing?.automationConfig || {});
 
     return crmConfigRepository.upsertProfile(workspaceId, {
       industryKey: payload.industryKey ?? existing?.industryKey ?? 'OTHER',
@@ -111,6 +118,7 @@ export const crmConfigService = {
           : existing?.productsOrServices,
       terminology: mergedTerminology,
       pricingConfig: mergedPricingConfig,
+      automationConfig: mergedAutomationConfig,
       aiContext: payload.aiContext !== undefined ? payload.aiContext : existing?.aiContext,
     });
   },
