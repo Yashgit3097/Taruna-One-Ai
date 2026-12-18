@@ -269,22 +269,33 @@ export const conversationService = {
     }
 
     let channel = null;
-    if (channelId || conv?.channelId) {
-      channel = await channelService
-        .getChannelRaw(workspaceId, channelId || conv.channelId)
-        .catch(() => null);
+    if (channelId) {
+      channel = await channelService.getChannelRaw(workspaceId, channelId).catch(() => null);
     } else {
-      const [firstChan] = await db
-        .select()
-        .from(communicationChannels)
-        .where(
-          and(
-            eq(communicationChannels.workspaceId, workspaceId),
-            eq(communicationChannels.channelType, resolvedChannelType)
+      if (conv?.channelId) {
+        const convChan = await channelService
+          .getChannelRaw(workspaceId, conv.channelId)
+          .catch(() => null);
+        if (convChan && convChan.connectionStatus === 'CONNECTED') {
+          channel = convChan;
+        }
+      }
+      if (!channel) {
+        const wsChannels = await db
+          .select()
+          .from(communicationChannels)
+          .where(
+            and(
+              eq(communicationChannels.workspaceId, workspaceId),
+              eq(communicationChannels.channelType, resolvedChannelType)
+            )
           )
-        )
-        .limit(1);
-      channel = firstChan || null;
+          .orderBy(desc(communicationChannels.updatedAt));
+        channel =
+          wsChannels.find((c) => c.connectionStatus === 'CONNECTED') ||
+          wsChannels[0] ||
+          null;
+      }
     }
 
     let sendRes;

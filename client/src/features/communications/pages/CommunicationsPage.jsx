@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Archive,
   CheckCircle2,
@@ -14,16 +15,17 @@ import {
   Send,
   Settings,
   Sparkles,
+  User,
   UserCheck,
   X,
 } from 'lucide-react';
 import { Alert } from '../../../components/feedback/Alert.jsx';
-import { EmptyState } from '../../../components/feedback/EmptyState.jsx';
 import { Spinner } from '../../../components/feedback/Spinner.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Card } from '../../../components/ui/Card.jsx';
 import { useCurrentUser } from '../../auth/hooks/useAuth.js';
+import { contactService } from '../../contacts/services/contactService.js';
 import { useWorkspaceMembers } from '../../workspaces/hooks/useWorkspaces.js';
 import { formatCurrency, formatDateTime } from '../../../utils/formatters.js';
 import { communicationService } from '../services/communicationService.js';
@@ -47,11 +49,13 @@ const STATUS_BADGE = {
 };
 
 const DELIVERY_BADGE = {
-  SENT: 'text-neutral-400',
+  SUBMITTED: 'text-emerald-400',
+  SENT: 'text-neutral-300',
   DELIVERED: 'text-sky-400',
   READ: 'text-emerald-400',
   FAILED: 'text-rose-400',
   QUEUED: 'text-amber-400',
+  SIMULATED: 'text-neutral-400',
 };
 
 function ChannelIcon({ channelType, className = 'h-4 w-4' }) {
@@ -75,6 +79,24 @@ export function CommunicationsPage() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
 
+  // Customer search-to-mail state (center clean view & modal)
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [composeForm, setComposeForm] = useState({
+    channelType: 'EMAIL',
+    to: '',
+    subject: '',
+    body: '',
+  });
+  const [composeError, setComposeError] = useState('');
+
+  const { data: customerSearchData, isLoading: searchingCustomers } = useQuery({
+    queryKey: ['comms', 'contact-picker', workspaceId, customerSearch],
+    queryFn: () => contactService.list(workspaceId, { search: customerSearch.trim(), limit: 8 }),
+    enabled: Boolean(workspaceId),
+  });
+  const matchedContacts = customerSearchData?.items || [];
+
   const queryParams = useMemo(() => {
     const p = { limit: 30 };
     if (channelFilter) p.channelType = channelFilter;
@@ -92,7 +114,8 @@ export function CommunicationsPage() {
   );
   const conversations = listData?.items || [];
   const syncedAt = listData?.syncedAt;
-  const activeConversationId = selectedId || conversations[0]?.id || null;
+  // Keep center clean until user explicitly selects a thread or starts composing
+  const activeConversationId = selectedId;
 
   const { data: detailData, isLoading: loadingDetail } = useConversationDetail(
     workspaceId,
@@ -113,7 +136,7 @@ export function CommunicationsPage() {
   const assignMutation = useAssignConversation(workspaceId, activeConversationId);
   const startMutation = useStartConversation(workspaceId);
 
-  // Composer state
+  // Thread composer state
   const [composerMode, setComposerMode] = useState('REPLY'); // REPLY | NOTE
   const [replySubject, setReplySubject] = useState('');
   const [replyBody, setReplyBody] = useState('');
@@ -123,27 +146,33 @@ export function CommunicationsPage() {
 
   // AI intelligence state
   const [aiTone, setAiTone] = useState('Professional');
-  const [aiLoading, setAiLoading] = useState(null); // 'summary' | 'extract' | 'draft' | null
+  const [aiLoading, setAiLoading] = useState(null);
   const [aiSummary, setAiSummary] = useState(null);
   const [aiRequirements, setAiRequirements] = useState(null);
   const [aiError, setAiError] = useState('');
 
-  // New conversation modal
+  // New message modal
   const [showNewModal, setShowNewModal] = useState(false);
-  const [newForm, setNewForm] = useState({
-    channelType: 'EMAIL',
-    to: '',
-    subject: '',
-    body: '',
-  });
-  const [newError, setNewError] = useState('');
 
   const handleSelectConversation = (id) => {
     setSelectedId(id);
+    setSelectedCustomer(null);
     setAiSummary(null);
     setAiRequirements(null);
     setAiError('');
     setComposerError('');
+  };
+
+  const handlePickCustomer = (contact, openInModal = false) => {
+    setSelectedCustomer(contact);
+    setComposeError('');
+    setComposeForm((prev) => ({
+      ...prev,
+      to: prev.channelType === 'WHATSAPP' ? contact.phone || '' : contact.email || '',
+    }));
+    if (!openInModal) {
+      setSelectedId(null);
+    }
   };
 
   const handleApplyTemplate = (templateId) => {
@@ -245,29 +274,33 @@ export function CommunicationsPage() {
 
   const handleStartConversation = async (e) => {
     e.preventDefault();
-    setNewError('');
-    if (!newForm.to.trim() || !newForm.body.trim()) {
-      setNewError('Recipient and message body are required.');
+    setComposeError('');
+    if (!composeForm.to.trim() || !composeForm.body.trim()) {
+      setComposeError('Please select a customer (or enter recipient) and write a message.');
       return;
     }
     try {
       const res = await startMutation.mutateAsync({
-        channelType: newForm.channelType,
-        to: newForm.to.trim(),
-        subject: newForm.channelType === 'EMAIL' ? newForm.subject.trim() : undefined,
-        body: newForm.body.trim(),
+        channelType: composeForm.channelType,
+        to: composeForm.to.trim(),
+        subject: composeForm.channelType === 'EMAIL' ? composeForm.subject.trim() : undefined,
+        body: composeForm.body.trim(),
+        contactId: selectedCustomer?.id || undefined,
       });
       setShowNewModal(false);
-      setNewForm({ channelType: 'EMAIL', to: '', subject: '', body: '' });
+      setComposeForm({ channelType: 'EMAIL', to: '', subject: '', body: '' });
+      setSelectedCustomer(null);
+      setCustomerSearch('');
       if (res?.conversation?.id) {
         setSelectedId(res.conversation.id);
       }
     } catch (err) {
-      setNewError(err?.response?.data?.message || err?.message || 'Failed to start conversation');
+      setComposeError(err?.response?.data?.message || err?.message || 'Failed to send message');
     }
   };
 
-  const hasActiveChannel = (type) => channels.some((c) => c.channelType === type);
+  const hasActiveChannel = (type) =>
+    channels.some((c) => c.channelType === type && c.connectionStatus === 'CONNECTED');
 
   return (
     <div className="space-y-4">
@@ -276,7 +309,7 @@ export function CommunicationsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-950">Communications</h1>
           <p className="text-sm text-neutral-500">
-            Unified customer inbox for Email and WhatsApp Business conversations
+            Search any customer to send a message, or manage Email and WhatsApp conversations
             {syncedAt ? ` · Synced ${formatDateTime(syncedAt)}` : ''}
           </p>
         </div>
@@ -290,7 +323,13 @@ export function CommunicationsPage() {
             </Link>
           ) : null}
           {canSend ? (
-            <Button size="sm" onClick={() => setShowNewModal(true)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setComposeError('');
+                setShowNewModal(true);
+              }}
+            >
               <Plus className="mr-1.5 h-4 w-4" />
               New Message
             </Button>
@@ -307,15 +346,15 @@ export function CommunicationsPage() {
       {/* 3-Panel Unified Inbox */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* LEFT PANEL: INBOX LIST */}
-        <Card className="flex h-[74vh] flex-col overflow-hidden p-0 lg:col-span-3">
-          <div className="space-y-2.5 border-b border-neutral-200 p-3">
+        <Card className="flex h-[calc(100vh-11.5rem)] min-h-[620px] flex-col overflow-hidden p-0 lg:col-span-3">
+          <div className="space-y-2.5 border-b border-neutral-200 p-3.5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-neutral-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search customer, subject..."
+                placeholder="Filter inbox threads..."
                 className="w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-3 text-sm text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
               />
             </div>
@@ -361,7 +400,7 @@ export function CommunicationsPage() {
               </div>
             ) : conversations.length === 0 ? (
               <div className="p-6 text-center text-sm text-neutral-500">
-                No conversations match your current filters.
+                No conversations yet. Search a customer in the center panel to send your first message.
               </div>
             ) : (
               conversations.map((conv) => {
@@ -413,15 +452,209 @@ export function CommunicationsPage() {
           </div>
         </Card>
 
-        {/* CENTER PANEL: CONVERSATION THREAD & COMPOSER */}
-        <Card className="flex h-[74vh] flex-col overflow-hidden p-0 lg:col-span-6">
+        {/* CENTER PANEL: CUSTOMER SEARCH & COMPOSE OR CONVERSATION THREAD */}
+        <Card className="flex h-[calc(100vh-11.5rem)] min-h-[620px] flex-col overflow-hidden p-0 lg:col-span-6">
           {!activeConversationId ? (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <EmptyState
-                icon={MessageSquare}
-                title="Select a conversation"
-                description="Choose a conversation from the left inbox or start a new customer message."
-              />
+            <div className="flex flex-1 flex-col overflow-y-auto p-6">
+              <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col space-y-5">
+                <div className="flex items-center gap-3 border-b border-neutral-200 pb-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-900 text-white">
+                    <MessageSquare className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-neutral-950">
+                      Compose Customer Message
+                    </h2>
+                    <p className="text-xs text-neutral-500">
+                      Search and select any CRM customer below to send an Email or WhatsApp message.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Customer Search Picker */}
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                    1. Search & Select Customer
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+                    <input
+                      type="text"
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      placeholder="Type customer name, company, or email..."
+                      className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2 pl-9 pr-3 text-sm text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  {selectedCustomer ? (
+                    <div className="flex items-center justify-between rounded-xl border border-neutral-900 bg-neutral-50 px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <User className="h-4 w-4 text-neutral-700" />
+                        <div>
+                          <p className="text-sm font-semibold text-neutral-950">
+                            {selectedCustomer.firstName} {selectedCustomer.lastName || ''}
+                            {selectedCustomer.companyName ? ` · ${selectedCustomer.companyName}` : ''}
+                          </p>
+                          <p className="text-xs text-neutral-500">
+                            {selectedCustomer.email || 'No email'}
+                            {selectedCustomer.phone ? ` · ${selectedCustomer.phone}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCustomer(null);
+                          setComposeForm((f) => ({ ...f, to: '' }));
+                        }}
+                        className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900"
+                        title="Clear selected customer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-neutral-200 bg-white divide-y divide-neutral-100">
+                      {searchingCustomers ? (
+                        <div className="flex items-center justify-center py-4">
+                          <Spinner />
+                        </div>
+                      ) : matchedContacts.length === 0 ? (
+                        <p className="p-3 text-center text-xs text-neutral-500">
+                          No matching CRM contacts found. You can still enter an email or phone manually below.
+                        </p>
+                      ) : (
+                        matchedContacts.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handlePickCustomer(c, false)}
+                            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left hover:bg-neutral-50"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-neutral-900">
+                                {c.firstName} {c.lastName || ''}
+                                {c.companyName ? ` (${c.companyName})` : ''}
+                              </p>
+                              <p className="truncate text-xs text-neutral-500">
+                                {c.email || c.phone || 'No contact address'}
+                              </p>
+                            </div>
+                            <span className="ml-2 shrink-0 text-xs font-medium text-neutral-700">
+                              Select
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Large Compose Form */}
+                {canSend ? (
+                  <form onSubmit={handleStartConversation} className="flex flex-1 flex-col space-y-3">
+                    {composeError ? <Alert variant="error">{composeError}</Alert> : null}
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-700">
+                          Channel
+                        </label>
+                        <select
+                          value={composeForm.channelType}
+                          onChange={(e) => {
+                            const nextCh = e.target.value;
+                            setComposeForm((f) => ({
+                              ...f,
+                              channelType: nextCh,
+                              to: selectedCustomer
+                                ? nextCh === 'WHATSAPP'
+                                  ? selectedCustomer.phone || ''
+                                  : selectedCustomer.email || ''
+                                : f.to,
+                            }));
+                          }}
+                          className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                        >
+                          <option value="EMAIL">Email</option>
+                          <option value="WHATSAPP">WhatsApp Business</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-medium text-neutral-700">
+                          {composeForm.channelType === 'WHATSAPP'
+                            ? 'Recipient Phone (E.164)'
+                            : 'Recipient Email'}
+                        </label>
+                        <input
+                          type="text"
+                          value={composeForm.to}
+                          onChange={(e) => setComposeForm((f) => ({ ...f, to: e.target.value }))}
+                          placeholder={
+                            composeForm.channelType === 'WHATSAPP'
+                              ? '+919876543210'
+                              : 'customer@company.com'
+                          }
+                          className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {composeForm.channelType === 'EMAIL' ? (
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-neutral-700">
+                          Subject
+                        </label>
+                        <input
+                          type="text"
+                          value={composeForm.subject}
+                          onChange={(e) =>
+                            setComposeForm((f) => ({ ...f, subject: e.target.value }))
+                          }
+                          placeholder="e.g., Proposal follow-up or project discussion"
+                          className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                        />
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-1 flex-col">
+                      <label className="mb-1 block text-xs font-medium text-neutral-700">
+                        Message
+                      </label>
+                      <textarea
+                        rows={7}
+                        value={composeForm.body}
+                        onChange={(e) => setComposeForm((f) => ({ ...f, body: e.target.value }))}
+                        placeholder="Write your message here..."
+                        className="min-h-[180px] w-full flex-1 resize-y rounded-xl border border-neutral-200 p-3.5 text-sm leading-relaxed focus:border-neutral-900 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      {!hasActiveChannel(composeForm.channelType) ? (
+                        <span className="text-xs text-amber-700">
+                          No connected {composeForm.channelType} channel yet.{' '}
+                          <Link
+                            to={`/w/${workspaceId}/communications/settings`}
+                            className="font-semibold underline"
+                          >
+                            Configure
+                          </Link>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-emerald-700">
+                          Connected {composeForm.channelType} channel ready
+                        </span>
+                      )}
+                      <Button type="submit" disabled={startMutation.isPending}>
+                        <Send className="mr-1.5 h-4 w-4" />
+                        {startMutation.isPending ? 'Sending...' : 'Send Message'}
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+              </div>
             </div>
           ) : loadingDetail ? (
             <div className="flex flex-1 items-center justify-center">
@@ -452,6 +685,15 @@ export function CommunicationsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedId(null)}
+                    title="Back to customer search & compose"
+                  >
+                    New / Search
+                  </Button>
+
                   <select
                     value={activeConv.assignedUserId || ''}
                     onChange={(e) => assignMutation.mutate(e.target.value || null)}
@@ -560,16 +802,12 @@ export function CommunicationsPage() {
                           <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
                             {msg.body}
                           </p>
-                          <div
-                            className={`mt-1.5 flex items-center justify-between gap-3 text-[10px] ${
-                              isOutbound ? 'text-neutral-400' : 'text-neutral-400'
-                            }`}
-                          >
+                          <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-neutral-400">
                             <span>{formatDateTime(msg.createdAt)}</span>
                             {isOutbound ? (
                               <span className={DELIVERY_BADGE[msg.deliveryStatus] || ''}>
                                 {msg.deliveryStatus}
-                                {msg.errorMessage ? ` · ${msg.errorMessage}` : ''}
+                                {msg.deliveryError ? ` · ${msg.deliveryError}` : ''}
                               </span>
                             ) : null}
                           </div>
@@ -580,10 +818,10 @@ export function CommunicationsPage() {
                 )}
               </div>
 
-              {/* Composer */}
+              {/* Spacious Thread Reply / Internal Note Composer */}
               {canSend ? (
-                <div className="border-t border-neutral-200 bg-white p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="border-t border-neutral-200 bg-white p-4">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-0.5">
                       <button
                         type="button"
@@ -661,10 +899,10 @@ export function CommunicationsPage() {
                   ) : null}
 
                   {composerMode === 'REPLY' ? (
-                    <form onSubmit={handleSendReply} className="space-y-2">
+                    <form onSubmit={handleSendReply} className="space-y-2.5">
                       {!hasActiveChannel(activeConv.channelType) ? (
                         <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
-                          No active {activeConv.channelType} channel configured. Configure one in{' '}
+                          No connected {activeConv.channelType} channel configured. Configure one in{' '}
                           <Link
                             to={`/w/${workspaceId}/communications/settings`}
                             className="font-semibold underline"
@@ -683,41 +921,38 @@ export function CommunicationsPage() {
                           className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
                         />
                       ) : null}
-                      <div className="flex gap-2">
-                        <textarea
-                          rows={2}
-                          value={replyBody}
-                          onChange={(e) => setReplyBody(e.target.value)}
-                          placeholder={`Write a ${activeConv.channelType.toLowerCase()} reply...`}
-                          className="flex-1 resize-none rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-                        />
-                        <Button
-                          type="submit"
-                          disabled={sendMutation.isPending}
-                          className="self-end"
-                        >
+                      <textarea
+                        rows={5}
+                        value={replyBody}
+                        onChange={(e) => setReplyBody(e.target.value)}
+                        placeholder={`Write your ${activeConv.channelType.toLowerCase()} reply...`}
+                        className="min-h-[120px] w-full resize-y rounded-xl border border-neutral-200 p-3 text-sm leading-relaxed focus:border-neutral-900 focus:outline-none"
+                      />
+                      <div className="flex justify-end">
+                        <Button type="submit" disabled={sendMutation.isPending}>
                           <Send className="mr-1.5 h-3.5 w-3.5" />
-                          {sendMutation.isPending ? 'Sending...' : 'Send'}
+                          {sendMutation.isPending ? 'Sending...' : 'Send Reply'}
                         </Button>
                       </div>
                     </form>
                   ) : (
-                    <form onSubmit={handleAddNote} className="flex gap-2">
+                    <form onSubmit={handleAddNote} className="space-y-2.5">
                       <textarea
-                        rows={2}
+                        rows={5}
                         value={noteBody}
                         onChange={(e) => setNoteBody(e.target.value)}
                         placeholder="Add an internal note visible only to your team..."
-                        className="flex-1 resize-none rounded-lg border border-amber-200 bg-amber-50/40 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                        className="min-h-[120px] w-full resize-y rounded-xl border border-amber-200 bg-amber-50/40 p-3 text-sm leading-relaxed focus:border-amber-500 focus:outline-none"
                       />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        disabled={noteMutation.isPending}
-                        className="self-end"
-                      >
-                        {noteMutation.isPending ? 'Saving...' : 'Save Note'}
-                      </Button>
+                      <div className="flex justify-end">
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          disabled={noteMutation.isPending}
+                        >
+                          {noteMutation.isPending ? 'Saving...' : 'Save Internal Note'}
+                        </Button>
+                      </div>
                     </form>
                   )}
                 </div>
@@ -727,11 +962,37 @@ export function CommunicationsPage() {
         </Card>
 
         {/* RIGHT PANEL: CUSTOMER CONTEXT & AI INTELLIGENCE */}
-        <Card className="flex h-[74vh] flex-col overflow-y-auto p-4 lg:col-span-3">
+        <Card className="flex h-[calc(100vh-11.5rem)] min-h-[620px] flex-col overflow-y-auto p-4 lg:col-span-3">
           {!activeConv ? (
-            <p className="text-xs text-neutral-500">
-              Select a conversation to view CRM customer context and AI insights.
-            </p>
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Customer Context
+              </h3>
+              {selectedCustomer ? (
+                <div className="rounded-xl border border-neutral-200 p-3.5">
+                  <Link
+                    to={`/w/${workspaceId}/contacts/${selectedCustomer.id}`}
+                    className="block truncate text-sm font-semibold text-neutral-950 hover:underline"
+                  >
+                    {selectedCustomer.firstName} {selectedCustomer.lastName || ''}
+                  </Link>
+                  {selectedCustomer.companyName ? (
+                    <p className="truncate text-xs text-neutral-600">
+                      {selectedCustomer.companyName}
+                    </p>
+                  ) : null}
+                  <div className="mt-2 space-y-1 text-xs text-neutral-600">
+                    {selectedCustomer.email ? <p>{selectedCustomer.email}</p> : null}
+                    {selectedCustomer.phone ? <p>{selectedCustomer.phone}</p> : null}
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-lg border border-dashed border-neutral-200 p-4 text-xs text-neutral-500">
+                  Select a customer or conversation to view linked CRM contacts, leads, quotations,
+                  and AI insights.
+                </p>
+              )}
+            </div>
           ) : (
             <div className="space-y-4">
               {/* Contact */}
@@ -926,10 +1187,10 @@ export function CommunicationsPage() {
         </Card>
       </div>
 
-      {/* New Message Modal */}
+      {/* New Message Modal with Customer Search */}
       {showNewModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-neutral-950">New Customer Message</h2>
               <button
@@ -940,61 +1201,109 @@ export function CommunicationsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {newError ? (
+            {composeError ? (
               <Alert variant="error" className="mb-3">
-                {newError}
+                {composeError}
               </Alert>
             ) : null}
             <form onSubmit={handleStartConversation} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-neutral-700">Channel</label>
-                <select
-                  value={newForm.channelType}
-                  onChange={(e) => setNewForm((f) => ({ ...f, channelType: e.target.value }))}
-                  className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-                >
-                  <option value="EMAIL">Email</option>
-                  <option value="WHATSAPP">WhatsApp Business</option>
-                </select>
-              </div>
-              <div>
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
-                  {newForm.channelType === 'WHATSAPP'
-                    ? 'Customer Phone (E.164, e.g. +919876543210)'
-                    : 'Customer Email'}
+                  Search Customer
                 </label>
                 <input
                   type="text"
-                  value={newForm.to}
-                  onChange={(e) => setNewForm((f) => ({ ...f, to: e.target.value }))}
-                  placeholder={
-                    newForm.channelType === 'WHATSAPP' ? '+919876543210' : 'customer@company.com'
-                  }
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  placeholder="Type name, company, or email..."
                   className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
                 />
+                {matchedContacts.length > 0 ? (
+                  <div className="mt-1.5 max-h-32 overflow-y-auto rounded-lg border border-neutral-200 divide-y divide-neutral-100">
+                    {matchedContacts.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => handlePickCustomer(c, true)}
+                        className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-neutral-50"
+                      >
+                        <span className="font-medium text-neutral-900">
+                          {c.firstName} {c.lastName || ''} {c.companyName ? `(${c.companyName})` : ''}
+                        </span>
+                        <span className="text-neutral-500">{c.email || c.phone}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-              {newForm.channelType === 'EMAIL' ? (
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-neutral-700">Channel</label>
+                  <select
+                    value={composeForm.channelType}
+                    onChange={(e) => {
+                      const nextCh = e.target.value;
+                      setComposeForm((f) => ({
+                        ...f,
+                        channelType: nextCh,
+                        to: selectedCustomer
+                          ? nextCh === 'WHATSAPP'
+                            ? selectedCustomer.phone || ''
+                            : selectedCustomer.email || ''
+                          : f.to,
+                      }));
+                    }}
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                  >
+                    <option value="EMAIL">Email</option>
+                    <option value="WHATSAPP">WhatsApp Business</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-neutral-700">
+                    {composeForm.channelType === 'WHATSAPP'
+                      ? 'Customer Phone (E.164)'
+                      : 'Customer Email'}
+                  </label>
+                  <input
+                    type="text"
+                    value={composeForm.to}
+                    onChange={(e) => setComposeForm((f) => ({ ...f, to: e.target.value }))}
+                    placeholder={
+                      composeForm.channelType === 'WHATSAPP'
+                        ? '+919876543210'
+                        : 'customer@company.com'
+                    }
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {composeForm.channelType === 'EMAIL' ? (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-neutral-700">Subject</label>
                   <input
                     type="text"
-                    value={newForm.subject}
-                    onChange={(e) => setNewForm((f) => ({ ...f, subject: e.target.value }))}
+                    value={composeForm.subject}
+                    onChange={(e) => setComposeForm((f) => ({ ...f, subject: e.target.value }))}
                     placeholder="Proposal follow-up"
                     className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
                   />
                 </div>
               ) : null}
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-neutral-700">Message</label>
                 <textarea
-                  rows={4}
-                  value={newForm.body}
-                  onChange={(e) => setNewForm((f) => ({ ...f, body: e.target.value }))}
+                  rows={7}
+                  value={composeForm.body}
+                  onChange={(e) => setComposeForm((f) => ({ ...f, body: e.target.value }))}
                   placeholder="Write your message..."
-                  className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+                  className="min-h-[160px] w-full resize-y rounded-xl border border-neutral-200 p-3 text-sm leading-relaxed focus:border-neutral-900 focus:outline-none"
                 />
               </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => setShowNewModal(false)}>
                   Cancel

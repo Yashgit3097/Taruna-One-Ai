@@ -7,7 +7,15 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test e2e/tests/01-authentication.spec.js e2e/tests/02-workspaces.spec.js e2e/tests/04-contacts.spec.js",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report e2e/reports/html",
+    "test:e2e:phase5": "playwright test e2e/tests/08-quotations.spec.js e2e/tests/09-crm-automation.spec.js e2e/tests/10-analytics.spec.js e2e/tests/11-visual-workflows.spec.js",
+    "test:e2e:communications": "playwright test e2e/tests/12-communications.spec.js",
+    "test:e2e:security": "playwright test e2e/tests/13-security.spec.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -19,6 +27,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
