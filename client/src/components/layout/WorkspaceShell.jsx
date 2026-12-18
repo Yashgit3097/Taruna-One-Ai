@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Settings,
   Sparkles,
   Users,
@@ -75,6 +76,7 @@ export function WorkspaceShell() {
   const canReadFollowUps = permissions.includes('follow_ups.read');
   const canReadAutomation = permissions.includes('automation.read');
   const canReadAnalytics = permissions.includes('analytics.read');
+  const canReadCommunications = permissions.includes('communications.read');
   const canReadQuotations = permissions.includes('quotations.read');
   const canUseAI = permissions.includes('ai.use');
 
@@ -100,6 +102,9 @@ export function WorkspaceShell() {
       : []),
     ...(canReadFollowUps
       ? [{ to: `/w/${workspaceId}/follow-ups`, label: 'Follow-up Inbox', icon: Inbox }]
+      : []),
+    ...(canReadCommunications
+      ? [{ to: `/w/${workspaceId}/communications`, label: 'Communications', icon: MessageSquare }]
       : []),
     ...(canReadAutomation
       ? [{ to: `/w/${workspaceId}/automation`, label: 'Automation', icon: Zap }]

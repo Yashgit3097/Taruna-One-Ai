@@ -12,6 +12,8 @@ import { AnalyticsPage } from '../features/analytics/pages/AnalyticsPage.jsx';
 import { AutomationRulesPage } from '../features/automation/pages/AutomationRulesPage.jsx';
 import { FollowUpInboxPage } from '../features/automation/pages/FollowUpInboxPage.jsx';
 import { WorkflowBuilderPage } from '../features/automation/pages/WorkflowBuilderPage.jsx';
+import { CommunicationsPage } from '../features/communications/pages/CommunicationsPage.jsx';
+import { CommunicationSettingsPage } from '../features/communications/pages/CommunicationSettingsPage.jsx';
 import { WorkspaceOverviewPage } from '../features/dashboard/pages/WorkspaceOverviewPage.jsx';
 import { ContactDetailPage } from '../features/contacts/pages/ContactDetailPage.jsx';
 import { ContactsPage } from '../features/contacts/pages/ContactsPage.jsx';
@@ -118,6 +120,8 @@ export function AppRouter() {
             <Route path="quotations/:quotationId/edit" element={<EditQuotationPage />} />
             <Route path="tasks" element={<TasksPage />} />
             <Route path="follow-ups" element={<FollowUpInboxPage />} />
+            <Route path="communications" element={<CommunicationsPage />} />
+            <Route path="communications/settings" element={<CommunicationSettingsPage />} />
             <Route path="automation" element={<AutomationRulesPage />} />
             <Route path="automation/:ruleId/builder" element={<WorkflowBuilderPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />

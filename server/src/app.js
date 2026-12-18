@@ -7,6 +7,10 @@ import { errorHandler } from './common/middleware/errorHandler.js';
 import { notFoundHandler } from './common/middleware/notFoundHandler.js';
 import { aiRoutes } from './modules/ai/routes/aiRoutes.js';
 import { analyticsRoutes } from './modules/analytics/routes/analyticsRoutes.js';
+import {
+  communicationRoutes,
+  communicationWebhookRoutes,
+} from './modules/communications/routes/communicationRoutes.js';
 import { authRoutes } from './modules/auth/routes/authRoutes.js';
 import {
   crmIntelligenceRoutes,
@@ -53,6 +57,8 @@ export function createApp() {
   app.use('/api/workspace/automation-rules', workspaceAutomationRoutes);
   app.use('/api/crm', crmIntelligenceRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/communications', communicationRoutes);
+  app.use('/api/webhooks/communications', communicationWebhookRoutes);
   app.use('/api/invitations', invitationRoutes);
   app.use('/api/contacts', contactRoutes);
   app.use('/api/leads', leadRoutes);

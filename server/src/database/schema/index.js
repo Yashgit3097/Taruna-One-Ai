@@ -38,3 +38,9 @@ export {
   workspaceAutomationRules,
 } from './automation.js';
 export { workspaceSavedReports } from './analytics.js';
+export {
+  communicationChannels,
+  communicationMessages,
+  communicationTemplates,
+  conversations,
+} from './communications.js';
