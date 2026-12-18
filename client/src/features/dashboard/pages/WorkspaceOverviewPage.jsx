@@ -265,6 +265,11 @@ export function WorkspaceOverviewPage() {
                 Open Follow-up Inbox
               </Button>
             </Link>
+            <Link to={`/w/${workspaceId}/analytics`}>
+              <Button variant="secondary" size="sm">
+                View CRM Analytics
+              </Button>
+            </Link>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

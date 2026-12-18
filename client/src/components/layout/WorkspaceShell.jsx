@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import {
+  BarChart3,
   Building2,
   Calendar,
   CheckSquare,
@@ -73,6 +74,7 @@ export function WorkspaceShell() {
   const canReadTasks = permissions.includes('tasks.read');
   const canReadFollowUps = permissions.includes('follow_ups.read');
   const canReadAutomation = permissions.includes('automation.read');
+  const canReadAnalytics = permissions.includes('analytics.read');
   const canReadQuotations = permissions.includes('quotations.read');
   const canUseAI = permissions.includes('ai.use');
 
@@ -101,6 +103,9 @@ export function WorkspaceShell() {
       : []),
     ...(canReadAutomation
       ? [{ to: `/w/${workspaceId}/automation`, label: 'Automation', icon: Zap }]
+      : []),
+    ...(canReadAnalytics
+      ? [{ to: `/w/${workspaceId}/analytics`, label: 'Analytics', icon: BarChart3 }]
       : []),
     { to: `/w/${workspaceId}/members`, label: 'Team Members', icon: Users },
     ...(canUpdateSettings

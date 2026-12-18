@@ -64,6 +64,9 @@ export const PERMISSIONS = Object.freeze({
   FOLLOW_UPS_READ: 'follow_ups.read',
   AUTOMATION_READ: 'automation.read',
   AUTOMATION_MANAGE: 'automation.manage',
+  ANALYTICS_READ: 'analytics.read',
+  ANALYTICS_MANAGE: 'analytics.manage',
+  ANALYTICS_EXPORT: 'analytics.export',
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -106,6 +109,9 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.QUOTATIONS_REVISE,
     PERMISSIONS.FOLLOW_UPS_READ,
     PERMISSIONS.AUTOMATION_READ,
+    PERMISSIONS.ANALYTICS_READ,
+    PERMISSIONS.ANALYTICS_MANAGE,
+    PERMISSIONS.ANALYTICS_EXPORT,
   ]),
   [ROLES.MEMBER]: new Set([
     PERMISSIONS.WORKSPACE_READ,
@@ -135,6 +141,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.QUOTATIONS_CREATE,
     PERMISSIONS.QUOTATIONS_UPDATE,
     PERMISSIONS.FOLLOW_UPS_READ,
+    PERMISSIONS.ANALYTICS_READ,
   ]),
 });
 

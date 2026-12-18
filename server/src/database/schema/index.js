@@ -37,3 +37,4 @@ export {
   followUpRecommendations,
   workspaceAutomationRules,
 } from './automation.js';
+export { workspaceSavedReports } from './analytics.js';

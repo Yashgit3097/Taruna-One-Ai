@@ -42,9 +42,15 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const isTestRuntime =
+  parsed.data.NODE_ENV === 'test' ||
+  process.env.npm_lifecycle_event === 'test' ||
+  process.execArgv.includes('--test') ||
+  process.argv.includes('--test');
+
 export const env = Object.freeze({
   ...parsed.data,
-  isDev: parsed.data.NODE_ENV === 'development',
-  isTest: parsed.data.NODE_ENV === 'test',
-  isProd: parsed.data.NODE_ENV === 'production',
+  isDev: !isTestRuntime && parsed.data.NODE_ENV === 'development',
+  isTest: isTestRuntime,
+  isProd: !isTestRuntime && parsed.data.NODE_ENV === 'production',
 });

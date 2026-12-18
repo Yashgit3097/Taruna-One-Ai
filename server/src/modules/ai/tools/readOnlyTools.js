@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { hasPermission, PERMISSIONS } from '../../../common/auth/permissions.js';
 import { ForbiddenError } from '../../../common/errors/AppError.js';
 import { contactService } from '../../contacts/services/contactService.js';
+import { analyticsService } from '../../analytics/services/analyticsService.js';
+import { customReportService } from '../../analytics/services/customReportService.js';
+import { ANALYTICS_PERIODS } from '../../analytics/utils/periodUtils.js';
 import { followUpIntelligenceService } from '../../automation/services/followUpIntelligenceService.js';
 import { recommendationService } from '../../automation/services/recommendationService.js';
 import { crmActivityRepository } from '../../crm/repositories/crmActivityRepository.js';
@@ -852,6 +855,166 @@ export const readOnlyToolDefinitions = [
         workspace: ctx.workspace,
         entityType: parsed.entityType,
         entityId: parsed.entityId,
+      });
+    },
+  },
+  {
+    name: 'get_crm_overview_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_crm_overview_analytics',
+      description: 'Get high-level CRM overview metrics (customers, leads, follow-ups, quotations) and period comparisons.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+          startDate: { type: Type.STRING },
+          endDate: { type: Type.STRING },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getCrmOverview({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+        startDate: args?.startDate,
+        endDate: args?.endDate,
+      });
+    },
+  },
+  {
+    name: 'get_lead_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_lead_analytics',
+      description: 'Get lead acquisition trends, source performance, pipeline stage distribution, conversion rates, and loss analysis.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+          granularity: { type: Type.STRING, enum: ['day', 'week', 'month'] },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getLeadAnalytics({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+        granularity: args?.granularity || 'day',
+      });
+    },
+  },
+  {
+    name: 'get_customer_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_customer_analytics',
+      description: 'Get customer growth, active vs inactive counts, and meaningful engagement metrics.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getCustomerAnalytics({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+      });
+    },
+  },
+  {
+    name: 'get_follow_up_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_follow_up_analytics',
+      description: 'Get follow-up completion rates, overdue counts, completion delay, and activity type breakdown.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getFollowUpAnalytics({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+      });
+    },
+  },
+  {
+    name: 'get_quotation_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_quotation_analytics',
+      description: 'Get quotation acceptance/rejection rates, currency-separated totals, response times, and template performance.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getQuotationAnalytics({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+      });
+    },
+  },
+  {
+    name: 'get_employee_performance_analytics',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_employee_performance_analytics',
+      description: 'Get employee follow-up, lead, and quotation performance (scoped to self for MEMBER role).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return analyticsService.getEmployeePerformance({
+        workspace: ctx.workspace,
+        period: args?.period || 'last_30_days',
+        actorUser: ctx.user,
+        actorRole: ctx.role,
+      });
+    },
+  },
+  {
+    name: 'get_custom_crm_report',
+    permission: PERMISSIONS.ANALYTICS_READ,
+    declaration: {
+      name: 'get_custom_crm_report',
+      description: 'Run an allowlisted custom CRM aggregation report.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          dataSource: { type: Type.STRING, enum: ['CONTACTS', 'LEADS', 'TASKS', 'CRM_ACTIVITIES', 'QUOTATIONS', 'AUTOMATION_EXECUTIONS'] },
+          aggregation: { type: Type.STRING, enum: ['COUNT', 'SUM', 'AVG'] },
+          metricField: { type: Type.STRING },
+          groupBy: { type: Type.STRING },
+          period: { type: Type.STRING, enum: ANALYTICS_PERIODS },
+        },
+        required: ['dataSource', 'groupBy'],
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.ANALYTICS_READ);
+      return customReportService.runReport({
+        workspace: ctx.workspace,
+        config: args,
       });
     },
   },

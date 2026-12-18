@@ -109,9 +109,13 @@ export const quotationEmailService = {
 
     const provider = transportOverride
       ? 'custom'
-      : env.SMTP_HOST
-        ? 'smtp'
-        : env.EMAIL_PROVIDER;
+      : env.isTest
+        ? env.EMAIL_PROVIDER === 'disabled'
+          ? 'disabled'
+          : 'dev'
+        : env.SMTP_HOST
+          ? 'smtp'
+          : env.EMAIL_PROVIDER;
     if (provider === 'disabled') {
       throw new AppError(
         'Email delivery is disabled by server configuration',
