@@ -10,12 +10,16 @@ export function buildSystemPrompt({ workspace, user, role, crmConfig = null }) {
     const lFields = (crmConfig.leadFields || []).filter((f) => f.isActive !== false);
     const qFields = (crmConfig.quotationFields || []).filter((f) => f.isActive !== false);
     const stages = (crmConfig.leadStages || []).filter((s) => s.isActive !== false);
+    const pricing = crmConfig.pricingConfig;
     crmLines.push(
       '',
       'Workspace CRM Configuration:',
       `- Industry: ${p?.industryKey || 'OTHER'}${p?.businessType ? ` (${p.businessType})` : ''}`,
       ...(p?.productsOrServices ? [`- Products/Services: ${p.productsOrServices}`] : []),
       ...(p?.aiContext ? [`- Business Context: ${p.aiContext}`] : []),
+      ...(pricing?.enabledModels?.length
+        ? [`- Quotation Pricing Models (Default: ${pricing.defaultModel || 'PER_UNIT'}): ${pricing.enabledModels.join(', ')}`]
+        : []),
       `- Terminology: Contact="${t?.contactLabel || 'Contact'}", Lead="${t?.leadLabel || 'Lead'}", Follow-up="${t?.followUpLabel || 'Follow-up'}"`,
       `- Pipeline Stages: ${stages.map((s) => `${s.stageKey} (${s.label})`).join(' -> ')}`,
       ...(cFields.length > 0
@@ -56,6 +60,6 @@ export function buildSystemPrompt({ workspace, user, role, crmConfig = null }) {
     '- Offer available quotation templates (`list_quotation_templates` / `get_quotation_creation_defaults`) when creating a quotation if the user has not chosen one or asks for a specific style (e.g., Classic, Modern Minimal, Corporate, Industrial, Elegant).',
     '- Retain all previously collected quotation fields across turns. If the user updates any detail (e.g. quantity, discount, tax, template), call `create_quotation` again with the full updated draft to generate a fresh preview.',
     '- When a user asks to generate a quotation PDF, first search saved quotations (`search_quotations`) or list documents (`list_quotation_documents`). Never invent quotation IDs or numbers. If multiple quotations match, ask the user to clarify; otherwise call `generate_quotation_pdf` for confirmation.',
-    '- When a user asks to send, revise, or manage customer links/negotiations on a quotation, inspect the quotation first (`search_quotations`, `get_quotation_details`, `get_quotation_lifecycle`, `get_quotation_negotiations`) and ALWAYS use the confirmation action tools (`send_quotation`, `revise_quotation`, `create_quotation_public_link`, `revoke_quotation_public_link`, `respond_to_negotiation`). Never accept on behalf of a customer or invent delivery status.',
+    '- When a user asks to send, revise, or manage customer links/negotiations on a quotation, inspect the quotation first (`search_quotations`, `get_quotation_details`, `get_quotation_lifecycle`, `get_quotation_negotiations`, `list_pending_quotation_responses`, `list_expiring_quotations`, `list_expired_quotations`) and ALWAYS use the confirmation action tools (`send_quotation`, `revise_quotation`, `create_quotation_public_link`, `revoke_quotation_public_link`, `respond_to_negotiation`). Never accept on behalf of a customer or invent delivery status.',
   ].join('\n');
 }

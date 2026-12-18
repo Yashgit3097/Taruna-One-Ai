@@ -1,9 +1,27 @@
-export function createEmptyLineItem() {
+export const PRICING_MODEL_OPTIONS = [
+  { value: 'FIXED', label: 'Fixed Fee' },
+  { value: 'PER_UNIT', label: 'Per Unit / Piece' },
+  { value: 'PER_HOUR', label: 'Per Hour' },
+  { value: 'PER_DAY', label: 'Per Day' },
+  { value: 'PER_MONTH', label: 'Per Month' },
+  { value: 'PER_YEAR', label: 'Per Year' },
+  { value: 'PER_USER', label: 'Per User / Seat' },
+  { value: 'PER_USER_PER_YEAR', label: 'Per User / Year' },
+  { value: 'PER_MILESTONE', label: 'Per Milestone' },
+  { value: 'PERCENTAGE', label: 'Percentage (%)' },
+  { value: 'CUSTOM', label: 'Custom Unit' },
+];
+
+export function createEmptyLineItem(defaultModel = 'PER_UNIT') {
   return {
     itemType: 'PRODUCT',
     name: '',
     description: '',
     sku: '',
+    pricingModel: defaultModel || 'PER_UNIT',
+    billingPeriod: '',
+    durationValue: '1',
+    percentageBase: '0',
     quantity: '1',
     unit: 'unit',
     unitPrice: '0',
@@ -11,6 +29,80 @@ export function createEmptyLineItem() {
     discountValue: '0',
     taxRate: '18',
   };
+}
+
+export function formatPricingBasis(item) {
+  const model = item?.pricingModel || 'PER_UNIT';
+  if (model === 'FIXED') return 'Fixed';
+  if (model === 'PER_MILESTONE') return 'Milestone';
+  if (model === 'PERCENTAGE') return `${Number(item?.unitPrice || 0)}%`;
+  if (model === 'PER_USER') return `${Number(item?.quantity || 0)} users`;
+  if (model === 'PER_USER_PER_YEAR') {
+    return `${Number(item?.quantity || 0)} users × ${Number(item?.durationValue || 1)} yr`;
+  }
+  if (['PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_YEAR'].includes(model)) {
+    const pMap = { PER_HOUR: 'hr', PER_DAY: 'day', PER_MONTH: 'mo', PER_YEAR: 'yr' };
+    const period = item?.billingPeriod || pMap[model];
+    return `${Number(item?.durationValue || item?.quantity || 0)} ${period}`;
+  }
+  return `${Number(item?.quantity || 0)}${item?.unit ? ` ${item.unit}` : ''}`;
+}
+
+export function formatPricingRate(item, currency, formatMoney) {
+  const model = item?.pricingModel || 'PER_UNIT';
+  if (model === 'PERCENTAGE') {
+    return `of ${formatMoney(item?.percentageBase || 0, currency)}`;
+  }
+  if (model === 'PER_USER_PER_YEAR') {
+    return `${formatMoney(item?.unitPrice, currency)}/user/yr`;
+  }
+  if (model === 'PER_USER') {
+    return `${formatMoney(item?.unitPrice, currency)}/user`;
+  }
+  if (['PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_YEAR'].includes(model)) {
+    const pMap = { PER_HOUR: 'hr', PER_DAY: 'day', PER_MONTH: 'mo', PER_YEAR: 'yr' };
+    return `${formatMoney(item?.unitPrice, currency)}/${item?.billingPeriod || pMap[model]}`;
+  }
+  return formatMoney(item?.unitPrice, currency);
+}
+
+function computePreviewLineSubtotalCents(item) {
+  const model = item?.pricingModel || 'PER_UNIT';
+  const priceNum = Number(item?.unitPrice);
+  const unitPriceCents =
+    Number.isFinite(priceNum) && priceNum >= 0 ? Math.round(priceNum * 100) : 0;
+
+  if (model === 'FIXED' || model === 'PER_MILESTONE') {
+    return unitPriceCents;
+  }
+  if (model === 'PERCENTAGE') {
+    const baseNum = Number(item?.percentageBase ?? 0);
+    const baseCents = Number.isFinite(baseNum) && baseNum >= 0 ? Math.round(baseNum * 100) : 0;
+    const rateBps =
+      Number.isFinite(priceNum) && priceNum >= 0
+        ? Math.round(Math.min(100, priceNum) * 100)
+        : 0;
+    return Math.round((baseCents * rateBps) / 10000);
+  }
+  if (model === 'PER_USER_PER_YEAR') {
+    const usersNum = Number(item?.quantity ?? 1);
+    const yearsNum = Number(item?.durationValue !== undefined && item?.durationValue !== '' ? item.durationValue : 1);
+    const usersMilli = Number.isFinite(usersNum) && usersNum > 0 ? Math.round(usersNum * 1000) : 0;
+    const yearsMilli = Number.isFinite(yearsNum) && yearsNum > 0 ? Math.round(yearsNum * 1000) : 0;
+    return Math.round((usersMilli * yearsMilli * unitPriceCents) / 1_000_000);
+  }
+  if (['PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_YEAR'].includes(model)) {
+    const usageNum = Number(
+      item?.durationValue !== undefined && item?.durationValue !== null && item?.durationValue !== ''
+        ? item.durationValue
+        : item?.quantity ?? 1
+    );
+    const usageMilli = Number.isFinite(usageNum) && usageNum > 0 ? Math.round(usageNum * 1000) : 0;
+    return Math.round((usageMilli * unitPriceCents) / 1000);
+  }
+  const qtyNum = Number(item?.quantity ?? 1);
+  const qtyMilli = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.round(qtyNum * 1000) : 0;
+  return Math.round((qtyMilli * unitPriceCents) / 1000);
 }
 
 /**
@@ -27,14 +119,7 @@ export function calculateQuotationPreview({
   let rawItemTaxCents = 0;
 
   const calculatedItems = items.map((item) => {
-    const qtyNum = Number(item.quantity);
-    const qtyMilli = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.round(qtyNum * 1000) : 0;
-
-    const priceNum = Number(item.unitPrice);
-    const unitPriceCents =
-      Number.isFinite(priceNum) && priceNum >= 0 ? Math.round(priceNum * 100) : 0;
-
-    const lineSubtotalCents = Math.round((qtyMilli * unitPriceCents) / 1000);
+    const lineSubtotalCents = computePreviewLineSubtotalCents(item);
 
     const itemDiscType = item.discountType || 'NONE';
     const itemDiscVal = Number(item.discountValue ?? 0);

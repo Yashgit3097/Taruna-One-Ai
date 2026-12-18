@@ -6,6 +6,7 @@ import { createGeminiProvider } from '../../ai/providers/geminiProvider.js';
 import {
   DEFAULT_ACTIVITY_TYPES,
   DEFAULT_LEAD_STAGES,
+  DEFAULT_PRICING_CONFIG,
   DEFAULT_TERMINOLOGY,
   getStarterProfile,
   INDUSTRY_STARTER_PROFILES,
@@ -59,6 +60,7 @@ export const crmConfigService = {
     ]);
 
     const terminology = { ...DEFAULT_TERMINOLOGY, ...(profile?.terminology || {}) };
+    const pricingConfig = { ...DEFAULT_PRICING_CONFIG, ...(profile?.pricingConfig || {}) };
     const activeStages = stages.filter((s) => s.isActive !== false);
     const activeActivities = activities.filter((a) => a.isActive !== false);
 
@@ -70,11 +72,13 @@ export const crmConfigService = {
         businessDescription: null,
         productsOrServices: null,
         terminology,
+        pricingConfig,
         aiContext: null,
         configurationVersion: 0,
         setupCompleted: false,
       },
       terminology,
+      pricingConfig,
       contactFields: allFields.filter((f) => f.entityType === 'CONTACT'),
       leadFields: allFields.filter((f) => f.entityType === 'LEAD'),
       quotationFields: allFields.filter((f) => f.entityType === 'QUOTATION'),
@@ -90,6 +94,9 @@ export const crmConfigService = {
     const mergedTerminology = payload.terminology
       ? { ...DEFAULT_TERMINOLOGY, ...(existing?.terminology || {}), ...payload.terminology }
       : existing?.terminology || DEFAULT_TERMINOLOGY;
+    const mergedPricingConfig = payload.pricingConfig
+      ? { ...DEFAULT_PRICING_CONFIG, ...(existing?.pricingConfig || {}), ...payload.pricingConfig }
+      : existing?.pricingConfig || DEFAULT_PRICING_CONFIG;
 
     return crmConfigRepository.upsertProfile(workspaceId, {
       industryKey: payload.industryKey ?? existing?.industryKey ?? 'OTHER',
@@ -103,6 +110,7 @@ export const crmConfigService = {
           ? payload.productsOrServices
           : existing?.productsOrServices,
       terminology: mergedTerminology,
+      pricingConfig: mergedPricingConfig,
       aiContext: payload.aiContext !== undefined ? payload.aiContext : existing?.aiContext,
     });
   },
@@ -115,6 +123,7 @@ export const crmConfigService = {
       businessDescription: input.businessDescription || starter.description,
       productsOrServices: input.productsOrServices || '',
       terminology: starter.terminology,
+      pricingConfig: starter.pricingConfig || DEFAULT_PRICING_CONFIG,
       aiContext: starter.aiContext,
       contactFields: starter.contactFields,
       leadFields: starter.leadFields,
@@ -200,6 +209,7 @@ export const crmConfigService = {
           businessDescription: validated.businessDescription || null,
           productsOrServices: validated.productsOrServices || null,
           terminology: { ...DEFAULT_TERMINOLOGY, ...validated.terminology },
+          pricingConfig: { ...DEFAULT_PRICING_CONFIG, ...(validated.pricingConfig || {}) },
           aiContext: validated.aiContext || null,
           setupCompleted: true,
         },

@@ -1,5 +1,11 @@
 import { z } from 'zod';
+import { PRICING_MODELS } from '../../crmConfig/constants/industryProfiles.js';
 import { LAYOUT_KEYS, TEMPLATE_CATEGORIES } from '../constants/builtInTemplates.js';
+import {
+  VISUAL_BINDING_SOURCES,
+  VISUAL_ELEMENT_TYPES,
+  VISUAL_FONT_FAMILIES,
+} from '../constants/visualTemplateSchema.js';
 
 export const QUOTATION_STATUSES = Object.freeze([
   'DRAFT',
@@ -27,7 +33,12 @@ export const quotationItemInputSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required').max(200),
   description: z.string().trim().max(1000).optional().or(z.literal('')),
   sku: z.string().trim().max(80).optional().or(z.literal('')),
-  quantity: z.coerce.number().positive('Quantity must be greater than 0').max(1_000_000),
+  pricingModel: z.enum(PRICING_MODELS).default('PER_UNIT'),
+  billingPeriod: z.string().trim().max(30).nullable().optional().or(z.literal('')),
+  durationValue: z.coerce.number().positive('Duration must be greater than 0').max(100_000).nullable().optional(),
+  percentageBase: z.coerce.number().min(0, 'Base amount cannot be negative').max(1_000_000_000).nullable().optional(),
+  pricingMetadata: z.record(z.string(), z.any()).optional().default({}),
+  quantity: z.coerce.number().positive('Quantity must be greater than 0').max(1_000_000).optional().default(1),
   unit: z.string().trim().min(1).max(30).default('unit'),
   unitPrice: z.coerce.number().min(0, 'Unit price cannot be negative').max(1_000_000_000),
   discountType: z.enum(DISCOUNT_TYPES).default('NONE'),
@@ -153,6 +164,101 @@ const safeLogoUrl = z
     'Logo must be an http(s) URL or PNG/JPEG data URI'
   );
 
+const hexOrTransparent = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === 'transparent' || /^#[0-9a-fA-F]{6}$/.test(v),
+    'Must be a 6-digit hex color or transparent'
+  );
+
+const noHtmlTags = (val) => !/[<>]/.test(String(val || ''));
+
+export const visualElementSchema = z.object({
+  id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  type: z.enum(VISUAL_ELEMENT_TYPES),
+  flowMode: z.enum(['fixed', 'flow']).default('fixed'),
+  repeatOnEveryPage: z.boolean().default(false),
+  position: z.object({
+    x: z.coerce.number().min(0).max(842),
+    y: z.coerce.number().min(0).max(842),
+  }),
+  size: z.object({
+    width: z.coerce.number().min(10).max(842),
+    height: z.coerce.number().min(2).max(842),
+  }),
+  locked: z.boolean().default(false),
+  visible: z.boolean().default(true),
+  zIndex: z.coerce.number().int().min(0).max(200).default(1),
+  label: z.string().trim().max(120).refine(noHtmlTags, 'HTML tags are not permitted').optional().nullable(),
+  content: z.string().max(5000).refine(noHtmlTags, 'HTML tags are not permitted').optional().nullable(),
+  imageUrl: safeLogoUrl.optional().nullable().or(z.literal('')),
+  binding: z
+    .object({
+      source: z.enum(VISUAL_BINDING_SOURCES).nullable().optional(),
+      customFieldKey: z.string().trim().max(80).regex(/^[a-zA-Z0-9_]+$/).optional().nullable(),
+      dateFormat: z.enum(['DD MMM YYYY', 'YYYY-MM-DD', 'DD/MM/YYYY']).optional(),
+      textTransform: z.enum(['none', 'uppercase', 'capitalize']).optional(),
+      prefix: z.string().max(40).refine(noHtmlTags, 'HTML tags are not permitted').optional(),
+      suffix: z.string().max(40).refine(noHtmlTags, 'HTML tags are not permitted').optional(),
+    })
+    .optional(),
+  style: z
+    .object({
+      fontFamily: z.enum(VISUAL_FONT_FAMILIES).optional(),
+      fontSize: z.coerce.number().min(6).max(48).optional(),
+      fontWeight: z.enum(['normal', 'bold']).optional(),
+      color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      backgroundColor: hexOrTransparent.optional(),
+      borderColor: hexOrTransparent.optional(),
+      borderWidth: z.coerce.number().min(0).max(8).optional(),
+      borderRadius: z.coerce.number().min(0).max(24).optional(),
+      padding: z.coerce.number().min(0).max(32).optional(),
+      align: z.enum(['left', 'center', 'right']).optional(),
+      opacity: z.coerce.number().min(0.1).max(1).optional(),
+    })
+    .optional(),
+  tableConfig: z
+    .object({
+      columns: z
+        .array(
+          z.object({
+            key: z.enum(['index', 'name', 'pricingBasis', 'rate', 'discount', 'tax', 'total']),
+            label: z.string().trim().min(1).max(40).refine(noHtmlTags, 'HTML tags are not permitted'),
+            visible: z.boolean().default(true),
+          })
+        )
+        .min(1)
+        .max(10)
+        .optional(),
+      headerStyle: z.enum(['solid', 'outline', 'minimal']).optional(),
+      stripedRows: z.boolean().optional(),
+      showDescriptions: z.boolean().optional(),
+      repeatHeader: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+export const designDocumentSchema = z.object({
+  schemaVersion: z.literal(1).default(1),
+  page: z.object({
+    size: z.literal('A4').default('A4'),
+    orientation: z.enum(['portrait', 'landscape']).default('portrait'),
+    margin: z
+      .object({
+        top: z.coerce.number().min(0).max(120).default(36),
+        right: z.coerce.number().min(0).max(120).default(36),
+        bottom: z.coerce.number().min(0).max(120).default(40),
+        left: z.coerce.number().min(0).max(120).default(36),
+      })
+      .default({ top: 36, right: 36, bottom: 40, left: 36 }),
+    backgroundColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default('#ffffff'),
+    repeatHeaderOnContinuation: z.boolean().default(true),
+    showContinuationFooter: z.boolean().default(true),
+  }),
+  elements: z.array(visualElementSchema).max(60),
+});
+
 export const createQuotationTemplateSchema = z.object({
   workspaceId: z.string().uuid().optional(),
   name: z.string().trim().min(2, 'Template name must be at least 2 characters').max(150),
@@ -178,6 +284,7 @@ export const createQuotationTemplateSchema = z.object({
   defaultTerms: z.string().trim().max(5000).optional().or(z.literal('')),
   layoutConfig: templateLayoutConfigSchema.optional(),
   visibilityConfig: templateVisibilityConfigSchema.optional(),
+  designDocument: designDocumentSchema.nullable().optional(),
 });
 
 export const updateQuotationTemplateSchema = createQuotationTemplateSchema

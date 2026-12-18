@@ -114,6 +114,7 @@ export const quotationTemplateService = {
           defaultTerms: cleanOptional(payload.defaultTerms) ?? null,
           layoutConfig: mergeLayoutConfig(payload.layoutConfig),
           visibilityConfig: mergeVisibilityConfig(payload.visibilityConfig),
+          designDocument: payload.designDocument ?? null,
           createdBy: actorUser.id,
           updatedBy: actorUser.id,
         },
@@ -169,6 +170,9 @@ export const quotationTemplateService = {
         ...payload.visibilityConfig,
       };
     }
+    if (payload.designDocument !== undefined) {
+      patch.designDocument = payload.designDocument;
+    }
 
     return db.transaction(async (tx) => {
       if (patch.isDefault) {
@@ -206,6 +210,7 @@ export const quotationTemplateService = {
       defaultTerms: existing.defaultTerms,
       layoutConfig: mergeLayoutConfig(existing.layoutConfig),
       visibilityConfig: mergeVisibilityConfig(existing.visibilityConfig),
+      designDocument: existing.designDocument ?? null,
       createdBy: actorUser.id,
       updatedBy: actorUser.id,
     });
@@ -251,6 +256,10 @@ export const quotationTemplateService = {
             ...mergeVisibilityConfig(existing.visibilityConfig),
             ...(overrideConfig.visibilityConfig || {}),
           },
+          designDocument:
+            overrideConfig.designDocument !== undefined
+              ? overrideConfig.designDocument
+              : existing.designDocument,
         }
       : existing;
 

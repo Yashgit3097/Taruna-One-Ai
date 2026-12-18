@@ -699,6 +699,61 @@ export const readOnlyToolDefinitions = [
     },
   },
   {
+    name: 'list_expiring_quotations',
+    permission: PERMISSIONS.QUOTATIONS_READ,
+    declaration: {
+      name: 'list_expiring_quotations',
+      description: 'List active quotations (DRAFT, SENT, VIEWED, NEGOTIATION) whose validity date falls within the next N days (default 7).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          days: { type: Type.INTEGER, description: 'Number of days ahead to check (1-90, default 7)' },
+        },
+      },
+    },
+    async execute(args, ctx) {
+      assertPerm(ctx.role, PERMISSIONS.QUOTATIONS_READ);
+      const days = Math.min(90, Math.max(1, Number(args?.days || 7)));
+      const now = new Date();
+      const cutoff = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      const statuses = ['DRAFT', 'SENT', 'VIEWED', 'NEGOTIATION'];
+      const results = await Promise.all(
+        statuses.map((status) =>
+          quotationService.listQuotations({
+            workspaceId: ctx.workspace.id,
+            actorUser: ctx.user,
+            actorRole: ctx.role,
+            query: { status, sortBy: 'validUntil', sortOrder: 'asc', page: 1, limit: 20 },
+          })
+        )
+      );
+      const expiring = results
+        .flatMap((r) => r.items)
+        .filter((q) => {
+          if (!q.validUntil) return false;
+          const v = new Date(q.validUntil);
+          return !Number.isNaN(v.getTime()) && v >= new Date(now.toISOString().slice(0, 10)) && v <= cutoff;
+        })
+        .sort((a, b) => new Date(a.validUntil) - new Date(b.validUntil))
+        .slice(0, 25);
+
+      return {
+        windowDays: days,
+        total: expiring.length,
+        quotations: expiring.map((q) => ({
+          id: q.id,
+          quotationNumber: q.quotationNumber,
+          title: q.title,
+          status: q.status,
+          customerName: q.customerNameSnapshot,
+          currency: q.currency,
+          grandTotal: q.grandTotal,
+          validUntil: q.validUntil,
+        })),
+      };
+    },
+  },
+  {
     name: 'get_workspace_crm_profile',
     permission: PERMISSIONS.WORKSPACE_READ,
     declaration: {

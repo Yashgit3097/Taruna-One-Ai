@@ -24,6 +24,7 @@ import {
   useQuotationVersions,
   useReviseQuotation,
 } from '../hooks/useQuotations.js';
+import { formatPricingBasis, formatPricingRate } from '../utils/quotationCalculations.js';
 import { formatMoney, formatQuotationDate } from '../utils/quotationFormatters.js';
 
 export function QuotationDetailsPage() {
@@ -272,10 +273,10 @@ export function QuotationDetailsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-700">
-                        {Number(it.quantity)} {it.unit}
+                        {formatPricingBasis(it)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-700">
-                        {formatMoney(it.unitPrice, q.currency)}
+                        {formatPricingRate(it, q.currency, formatMoney)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600">
                         {Number(it.discountAmount) > 0

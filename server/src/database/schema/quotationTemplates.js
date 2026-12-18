@@ -29,6 +29,7 @@ export const quotationTemplates = pgTable(
     defaultTerms: text('default_terms'),
     layoutConfig: jsonb('layout_config'),
     visibilityConfig: jsonb('visibility_config'),
+    designDocument: jsonb('design_document'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

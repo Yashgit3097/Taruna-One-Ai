@@ -6,6 +6,8 @@ import {
   DEFAULT_LAYOUT_CONFIG,
   DEFAULT_VISIBILITY_CONFIG,
 } from '../constants/builtInTemplates.js';
+import { resolveImageBuffers } from '../utils/logoLoader.js';
+import { renderVisualDesignPdf } from './visualPdfRenderer.js';
 
 const require = createRequire(import.meta.url);
 const notoPkgDir = path.dirname(require.resolve('@expo-google-fonts/noto-sans/package.json'));
@@ -80,8 +82,8 @@ function drawTableHeader(doc, y, brandColor, layoutCfg, vis) {
   const textY = y + 7.5;
   doc.text('#', MARGIN + 6, textY, { width: 20 });
   doc.text('ITEM & DESCRIPTION', MARGIN + 26, textY, { width: 192 });
-  if (vis.showQuantityUnit) doc.text('QTY', MARGIN + 220, textY, { width: 52, align: 'right' });
-  if (vis.showUnitPrice) doc.text('UNIT PRICE', MARGIN + 274, textY, { width: 70, align: 'right' });
+  if (vis.showQuantityUnit) doc.text('QTY / BASIS', MARGIN + 220, textY, { width: 52, align: 'right' });
+  if (vis.showUnitPrice) doc.text('RATE', MARGIN + 274, textY, { width: 70, align: 'right' });
   if (vis.showDiscount) doc.text('DISC.', MARGIN + 346, textY, { width: 50, align: 'right' });
   if (vis.showTax) doc.text('TAX', MARGIN + 398, textY, { width: 42, align: 'right' });
   doc.text('AMOUNT', MARGIN + 442, textY, { width: 67, align: 'right' });
@@ -89,9 +91,9 @@ function drawTableHeader(doc, y, brandColor, layoutCfg, vis) {
   return y + 28;
 }
 
-function renderHeader(doc, { quotation, template, companyName, brandColor, layoutKey, layoutCfg, vis }) {
+function renderHeader(doc, { quotation, template, companyName, brandColor, layoutKey, layoutCfg, vis, logoBuffer: preloadedLogo = null }) {
   const headerStyle = layoutCfg.headerStyle || layoutKey || 'split';
-  const logoBuffer = vis.showLogo ? decodeSafeDataImage(template?.logoUrl) : null;
+  const logoBuffer = vis.showLogo ? preloadedLogo || decodeSafeDataImage(template?.logoUrl) : null;
 
   if (headerStyle === 'banner') {
     // Corporate full-width dark banner
@@ -322,6 +324,16 @@ export const quotationPdfService = {
    * template's layout, branding, and visibility configuration.
    */
   async generateBuffer({ quotation, items = [], workspace, template = null, quotationFields = [] }) {
+    const hasVisualDesign = Boolean(template?.designDocument?.elements?.length);
+    const urlsToLoad = [template?.logoUrl];
+    if (hasVisualDesign) {
+      template.designDocument.elements.forEach((el) => {
+        if (el?.imageUrl) urlsToLoad.push(el.imageUrl);
+      });
+    }
+    const imageBuffers = await resolveImageBuffers(urlsToLoad);
+    const preloadedLogo = template?.logoUrl ? imageBuffers.get(template.logoUrl) || null : null;
+
     return new Promise((resolve, reject) => {
       let settled = false;
       const fail = (err) => {
@@ -335,10 +347,13 @@ export const quotationPdfService = {
         const layoutKey = template?.layoutKey || 'classic';
         const layoutCfg = { ...DEFAULT_LAYOUT_CONFIG, ...(template?.layoutConfig || {}) };
         const vis = { ...DEFAULT_VISIBILITY_CONFIG, ...(template?.visibilityConfig || {}) };
+        const isLandscape =
+          hasVisualDesign && template.designDocument.page?.orientation === 'landscape';
 
         const doc = new PDFDocument({
           size: 'A4',
-          margin: MARGIN,
+          layout: isLandscape ? 'landscape' : 'portrait',
+          margin: hasVisualDesign ? 0 : MARGIN,
           bufferPages: true,
           info: {
             Title: `${quotation.quotationNumber} - ${quotation.title}`,
@@ -362,6 +377,20 @@ export const quotationPdfService = {
           }
         });
 
+        if (hasVisualDesign) {
+          renderVisualDesignPdf(doc, {
+            designDocument: template.designDocument,
+            quotation,
+            items,
+            workspace,
+            template,
+            quotationFields,
+            imageBuffers,
+          });
+          doc.end();
+          return;
+        }
+
         const brandColor = safeHexColor(template?.primaryColor);
         const currency = String(
           quotation.currency || template?.defaultCurrency || workspace?.currency || 'INR'
@@ -376,6 +405,7 @@ export const quotationPdfService = {
           layoutKey,
           layoutCfg,
           vis,
+          logoBuffer: preloadedLogo,
         });
 
         // Customer (Bill To) & Subject Info Section
@@ -503,12 +533,39 @@ export const quotationPdfService = {
           }
 
           doc.fillColor('#0f172a').font('NotoRegular').fontSize(8.5);
+          const model = item.pricingModel || 'PER_UNIT';
           if (vis.showQuantityUnit) {
-            const qtyLabel = `${Number(item.quantity || 0)}${item.unit ? ` ${item.unit}` : ''}`;
+            let qtyLabel = `${Number(item.quantity || 0)}${item.unit ? ` ${item.unit}` : ''}`;
+            if (model === 'FIXED') {
+              qtyLabel = 'Fixed';
+            } else if (model === 'PER_MILESTONE') {
+              qtyLabel = 'Milestone';
+            } else if (model === 'PERCENTAGE') {
+              qtyLabel = `${Number(item.unitPrice || 0)}%`;
+            } else if (model === 'PER_USER') {
+              qtyLabel = `${Number(item.quantity || 0)} users`;
+            } else if (model === 'PER_USER_PER_YEAR') {
+              qtyLabel = `${Number(item.quantity || 0)}u × ${Number(item.durationValue || 1)}y`;
+            } else if (['PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_YEAR'].includes(model)) {
+              const pMap = { PER_HOUR: 'hr', PER_DAY: 'day', PER_MONTH: 'mo', PER_YEAR: 'yr' };
+              const period = item.billingPeriod || pMap[model];
+              qtyLabel = `${Number(item.durationValue || item.quantity || 0)} ${period}`;
+            }
             doc.text(qtyLabel, MARGIN + 220, rowY, { width: 52, align: 'right' });
           }
           if (vis.showUnitPrice) {
-            doc.text(formatCurrency(item.unitPrice, currency), MARGIN + 274, rowY, {
+            let rateLabel = formatCurrency(item.unitPrice, currency);
+            if (model === 'PERCENTAGE') {
+              rateLabel = `of ${formatCurrency(item.percentageBase || 0, currency)}`;
+            } else if (model === 'PER_USER_PER_YEAR') {
+              rateLabel = `${formatCurrency(item.unitPrice, currency)}/u/yr`;
+            } else if (model === 'PER_USER') {
+              rateLabel = `${formatCurrency(item.unitPrice, currency)}/user`;
+            } else if (['PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_YEAR'].includes(model)) {
+              const pMap = { PER_HOUR: 'hr', PER_DAY: 'day', PER_MONTH: 'mo', PER_YEAR: 'yr' };
+              rateLabel = `${formatCurrency(item.unitPrice, currency)}/${item.billingPeriod || pMap[model]}`;
+            }
+            doc.text(rateLabel, MARGIN + 274, rowY, {
               width: 70,
               align: 'right',
             });

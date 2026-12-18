@@ -11,6 +11,7 @@ import { Select } from '../../../components/ui/Select.jsx';
 import { DynamicFieldValue } from '../../crmConfig/components/DynamicFieldsSection.jsx';
 import { QuotationStatusBadge } from '../components/QuotationStatusBadge.jsx';
 import { quotationService } from '../services/quotationService.js';
+import { formatPricingBasis, formatPricingRate } from '../utils/quotationCalculations.js';
 import { formatMoney, formatQuotationDate } from '../utils/quotationFormatters.js';
 
 export function PublicQuotationPage() {
@@ -178,8 +179,16 @@ export function PublicQuotationPage() {
         <Card className="overflow-hidden">
           <div className="h-1.5 w-full" style={{ backgroundColor: branding.primaryColor || '#0f172a' }} />
           <div className="p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">{branding.companyName}</h1>
+            <div className="flex items-start gap-4">
+              {branding.logoUrl && (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.companyName}
+                  className="h-12 w-auto max-w-[140px] shrink-0 rounded object-contain"
+                />
+              )}
+              <div>
+                <h1 className="text-xl font-bold text-slate-900">{branding.companyName}</h1>
               {branding.companyAddress && (
                 <p className="mt-1 text-xs text-slate-600">{branding.companyAddress}</p>
               )}
@@ -189,6 +198,7 @@ export function PublicQuotationPage() {
                 </p>
               )}
               {branding.gstin && <p className="text-xs text-slate-500">GSTIN: {branding.gstin}</p>}
+              </div>
             </div>
 
             <div className="text-left sm:text-right space-y-1">
@@ -410,10 +420,10 @@ export function PublicQuotationPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right text-slate-700">
-                      {item.quantity} {item.unit}
+                      {formatPricingBasis(item)}
                     </td>
                     <td className="px-4 py-3 text-right text-slate-700">
-                      {formatMoney(item.unitPrice, q.currency)}
+                      {formatPricingRate(item, q.currency, formatMoney)}
                     </td>
                     <td className="px-4 py-3 text-right text-slate-700">{item.taxRate}%</td>
                     <td className="px-6 py-3 text-right font-medium text-slate-900">

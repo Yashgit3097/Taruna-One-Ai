@@ -1,4 +1,5 @@
 import { BadRequestError } from '../../../common/errors/AppError.js';
+import { PRICING_MODELS } from '../../crmConfig/constants/industryProfiles.js';
 
 function toCents(amount) {
   const num = Number(amount);
@@ -49,6 +50,97 @@ function formatQty(milli) {
  * 11. Total tax = sum(lineTax) pro-rated if quotation-level discount > 0
  * 12. Grand total = max(0, taxableAmount + totalTax)
  */
+function computeLinePricing(item) {
+  const pricingModel = PRICING_MODELS.includes(item.pricingModel) ? item.pricingModel : 'PER_UNIT';
+  const unitPriceCents = toCents(item.unitPrice);
+
+  if (pricingModel === 'FIXED' || pricingModel === 'PER_MILESTONE') {
+    return {
+      pricingModel,
+      quantity: '1.000',
+      durationValue: null,
+      billingPeriod: item.billingPeriod || null,
+      percentageBase: null,
+      unitPrice: formatCents(unitPriceCents),
+      lineSubtotalCents: unitPriceCents,
+    };
+  }
+
+  if (pricingModel === 'PERCENTAGE') {
+    const baseCents = toCents(item.percentageBase ?? 0);
+    const rateBps = toBasisPoints(item.unitPrice ?? 0);
+    const lineSubtotalCents = Math.round((baseCents * rateBps) / 10000);
+    return {
+      pricingModel,
+      quantity: '1.000',
+      durationValue: null,
+      billingPeriod: item.billingPeriod || null,
+      percentageBase: formatCents(baseCents),
+      unitPrice: formatCents(unitPriceCents),
+      lineSubtotalCents,
+    };
+  }
+
+  if (pricingModel === 'PER_USER_PER_YEAR') {
+    const usersMilli = toMilliUnits(item.quantity ?? 1);
+    const yearsMilli = toMilliUnits(
+      item.durationValue !== undefined && item.durationValue !== null && item.durationValue !== ''
+        ? item.durationValue
+        : 1
+    );
+    const lineSubtotalCents = Math.round((usersMilli * yearsMilli * unitPriceCents) / 1_000_000);
+    return {
+      pricingModel,
+      quantity: formatQty(usersMilli),
+      durationValue: formatQty(yearsMilli),
+      billingPeriod: item.billingPeriod || 'year',
+      percentageBase: null,
+      unitPrice: formatCents(unitPriceCents),
+      lineSubtotalCents,
+    };
+  }
+
+  if (
+    pricingModel === 'PER_HOUR' ||
+    pricingModel === 'PER_DAY' ||
+    pricingModel === 'PER_MONTH' ||
+    pricingModel === 'PER_YEAR'
+  ) {
+    const rawUsage =
+      item.durationValue !== undefined && item.durationValue !== null && item.durationValue !== ''
+        ? item.durationValue
+        : item.quantity ?? 1;
+    const usageMilli = toMilliUnits(rawUsage);
+    const defaultPeriodMap = {
+      PER_HOUR: 'hour',
+      PER_DAY: 'day',
+      PER_MONTH: 'month',
+      PER_YEAR: 'year',
+    };
+    return {
+      pricingModel,
+      quantity: formatQty(usageMilli),
+      durationValue: formatQty(usageMilli),
+      billingPeriod: item.billingPeriod || defaultPeriodMap[pricingModel],
+      percentageBase: null,
+      unitPrice: formatCents(unitPriceCents),
+      lineSubtotalCents: Math.round((usageMilli * unitPriceCents) / 1000),
+    };
+  }
+
+  // PER_UNIT, PER_USER, CUSTOM
+  const qtyMilli = toMilliUnits(item.quantity ?? 1);
+  return {
+    pricingModel,
+    quantity: formatQty(qtyMilli),
+    durationValue: null,
+    billingPeriod: item.billingPeriod || null,
+    percentageBase: null,
+    unitPrice: formatCents(unitPriceCents),
+    lineSubtotalCents: Math.round((qtyMilli * unitPriceCents) / 1000),
+  };
+}
+
 export const quotationCalculationService = {
   calculate({ items = [], discountType = 'NONE', discountValue = 0 }) {
     let subtotalCents = 0;
@@ -56,9 +148,8 @@ export const quotationCalculationService = {
     let rawItemTaxCents = 0;
 
     const calculatedItems = items.map((item, idx) => {
-      const qtyMilli = toMilliUnits(item.quantity);
-      const unitPriceCents = toCents(item.unitPrice);
-      const lineSubtotalCents = Math.round((qtyMilli * unitPriceCents) / 1000);
+      const pricing = computeLinePricing(item);
+      const lineSubtotalCents = pricing.lineSubtotalCents;
 
       const itemDiscountType = item.discountType || 'NONE';
       let itemDiscountValueNum = Number(item.discountValue ?? 0);
@@ -94,9 +185,14 @@ export const quotationCalculationService = {
         name: item.name.trim(),
         description: item.description ? item.description.trim() : null,
         sku: item.sku ? item.sku.trim() : null,
-        quantity: formatQty(qtyMilli),
+        pricingModel: pricing.pricingModel,
+        billingPeriod: pricing.billingPeriod,
+        durationValue: pricing.durationValue,
+        percentageBase: pricing.percentageBase,
+        pricingMetadata: item.pricingMetadata || {},
+        quantity: pricing.quantity,
         unit: (item.unit || 'unit').trim(),
-        unitPrice: formatCents(unitPriceCents),
+        unitPrice: pricing.unitPrice,
         discountType: itemDiscountType,
         discountValue: formatCents(
           itemDiscountType === 'PERCENTAGE'

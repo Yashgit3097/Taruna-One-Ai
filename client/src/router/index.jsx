@@ -18,6 +18,7 @@ import { CreateQuotationPage } from '../features/quotations/pages/CreateQuotatio
 import { EditQuotationPage } from '../features/quotations/pages/EditQuotationPage.jsx';
 import { QuotationDetailsPage } from '../features/quotations/pages/QuotationDetailsPage.jsx';
 import { PublicQuotationPage } from '../features/quotations/pages/PublicQuotationPage.jsx';
+import { QuotationTemplateBuilderPage } from '../features/quotations/pages/QuotationTemplateBuilderPage.jsx';
 import { QuotationTemplatesPage } from '../features/quotations/pages/QuotationTemplatesPage.jsx';
 import { QuotationsPage } from '../features/quotations/pages/QuotationsPage.jsx';
 import { CalendarPage } from '../features/tasks/pages/CalendarPage.jsx';
@@ -108,6 +109,7 @@ export function AppRouter() {
             <Route path="quotations" element={<QuotationsPage />} />
             <Route path="quotations/new" element={<CreateQuotationPage />} />
             <Route path="quotations/templates" element={<QuotationTemplatesPage />} />
+            <Route path="quotations/templates/:templateId/design" element={<QuotationTemplateBuilderPage />} />
             <Route path="quotations/:quotationId" element={<QuotationDetailsPage />} />
             <Route path="quotations/:quotationId/edit" element={<EditQuotationPage />} />
             <Route path="tasks" element={<TasksPage />} />

@@ -1,0 +1,1 @@
+ALTER TABLE "quotation_templates" ADD COLUMN "design_document" jsonb;

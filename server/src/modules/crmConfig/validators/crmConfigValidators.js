@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { CUSTOM_FIELD_TYPES, INDUSTRY_KEYS } from '../constants/industryProfiles.js';
+import {
+  CUSTOM_FIELD_TYPES,
+  DEFAULT_PRICING_CONFIG,
+  INDUSTRY_KEYS,
+  PRICING_MODELS,
+} from '../constants/industryProfiles.js';
 
 const SAFE_KEY_REGEX = /^[a-z][a-z0-9_]{1,79}$/;
 const SAFE_STAGE_KEY_REGEX = /^[A-Z][A-Z0-9_]{1,49}$/;
@@ -101,6 +106,13 @@ export const terminologySchema = z.object({
   followUpsLabel: safeText(40).default('Follow-ups'),
 });
 
+export const pricingConfigSchema = z.object({
+  enabledModels: z.array(z.enum(PRICING_MODELS)).min(1).max(15).default(DEFAULT_PRICING_CONFIG.enabledModels),
+  defaultModel: z.enum(PRICING_MODELS).default(DEFAULT_PRICING_CONFIG.defaultModel),
+  customUnits: z.array(safeText(40)).max(20).default([]),
+  allowCustomModel: z.boolean().default(true),
+});
+
 export const updateCrmProfileSchema = z
   .object({
     industryKey: z.enum(INDUSTRY_KEYS).optional(),
@@ -108,6 +120,7 @@ export const updateCrmProfileSchema = z
     businessDescription: safeText(2000).optional().nullable(),
     productsOrServices: safeText(2000).optional().nullable(),
     terminology: terminologySchema.partial().optional(),
+    pricingConfig: pricingConfigSchema.partial().optional(),
     aiContext: safeText(3000).optional().nullable(),
   })
   .refine((d) => Object.keys(d).length > 0, 'At least one profile field is required');
@@ -128,6 +141,7 @@ export const approveCrmSetupSchema = z.object({
   businessDescription: safeText(2000).optional().nullable(),
   productsOrServices: safeText(2000).optional().nullable(),
   terminology: terminologySchema.default({}),
+  pricingConfig: pricingConfigSchema.default(DEFAULT_PRICING_CONFIG),
   aiContext: safeText(3000).optional().nullable(),
   contactFields: z.array(crmFieldInputSchema.omit({ entityType: true })).max(30).default([]),
   leadFields: z.array(crmFieldInputSchema.omit({ entityType: true })).max(30).default([]),

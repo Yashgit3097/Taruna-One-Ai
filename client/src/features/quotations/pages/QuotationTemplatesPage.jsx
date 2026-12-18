@@ -846,6 +846,14 @@ export function QuotationTemplatesPage() {
                   </Button>
                 )}
                 {canManage && (
+                  <Link
+                    to={`/w/${workspaceId}/quotations/templates/${t.id}/design`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                  >
+                    Visual Designer
+                  </Link>
+                )}
+                {canManage && (
                   <Button variant="secondary" size="sm" onClick={() => openEdit(t)}>
                     <Edit2 className="h-3.5 w-3.5" />
                     Edit

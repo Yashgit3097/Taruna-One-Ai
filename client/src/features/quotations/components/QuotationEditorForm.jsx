@@ -355,6 +355,7 @@ export function QuotationEditorForm({
           <QuotationItemEditor
             items={form.items}
             currency={form.currency}
+            pricingConfig={crmConfig?.pricingConfig}
             itemErrors={itemErrors}
             onChange={(nextItems) => setField('items', nextItems)}
             disabled={submitting}

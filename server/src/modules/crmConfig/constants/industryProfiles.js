@@ -37,6 +37,38 @@ export const DEFAULT_TERMINOLOGY = Object.freeze({
   followUpsLabel: 'Follow-ups',
 });
 
+export const PRICING_MODELS = Object.freeze([
+  'FIXED',
+  'PER_UNIT',
+  'PER_HOUR',
+  'PER_DAY',
+  'PER_MONTH',
+  'PER_YEAR',
+  'PER_USER',
+  'PER_USER_PER_YEAR',
+  'PER_MILESTONE',
+  'PERCENTAGE',
+  'CUSTOM',
+]);
+
+export const DEFAULT_PRICING_CONFIG = Object.freeze({
+  enabledModels: [
+    'FIXED',
+    'PER_UNIT',
+    'PER_HOUR',
+    'PER_DAY',
+    'PER_MONTH',
+    'PER_YEAR',
+    'PER_USER',
+    'PER_USER_PER_YEAR',
+    'PER_MILESTONE',
+    'PERCENTAGE',
+  ],
+  defaultModel: 'PER_UNIT',
+  customUnits: [],
+  allowCustomModel: true,
+});
+
 export const DEFAULT_LEAD_STAGES = Object.freeze([
   { stageKey: 'NEW', label: 'New', displayOrder: 0, colour: '#475569', isDefault: true, isClosed: false, outcome: 'OPEN' },
   { stageKey: 'CONTACTED', label: 'Contacted', displayOrder: 1, colour: '#334155', isDefault: false, isClosed: false, outcome: 'OPEN' },
@@ -232,6 +264,7 @@ export const INDUSTRY_STARTER_PROFILES = Object.freeze({
     title: 'Other / Custom Business',
     description: 'Flexible starter CRM ready for your custom fields and sales workflow.',
     terminology: { ...DEFAULT_TERMINOLOGY },
+    pricingConfig: { ...DEFAULT_PRICING_CONFIG },
     contactFields: [],
     leadFields: [],
     quotationFields: [],
@@ -242,5 +275,37 @@ export const INDUSTRY_STARTER_PROFILES = Object.freeze({
 });
 
 export function getStarterProfile(industryKey) {
-  return INDUSTRY_STARTER_PROFILES[industryKey] || INDUSTRY_STARTER_PROFILES.OTHER;
+  const profile = INDUSTRY_STARTER_PROFILES[industryKey] || INDUSTRY_STARTER_PROFILES.OTHER;
+  if (profile.pricingConfig) return profile;
+  const byIndustry = {
+    IT_SERVICES: {
+      ...DEFAULT_PRICING_CONFIG,
+      defaultModel: 'FIXED',
+      enabledModels: ['FIXED', 'PER_USER', 'PER_USER_PER_YEAR', 'PER_YEAR', 'PER_MONTH', 'PER_HOUR', 'PER_DAY', 'PER_MILESTONE'],
+    },
+    SOFTWARE_PRODUCTS: {
+      ...DEFAULT_PRICING_CONFIG,
+      defaultModel: 'PER_USER_PER_YEAR',
+      enabledModels: ['PER_USER_PER_YEAR', 'PER_USER', 'PER_YEAR', 'PER_MONTH', 'FIXED'],
+    },
+    MANUFACTURING: {
+      ...DEFAULT_PRICING_CONFIG,
+      defaultModel: 'PER_UNIT',
+      enabledModels: ['PER_UNIT', 'FIXED', 'PER_DAY', 'PER_MILESTONE'],
+    },
+    CONSULTANCY: {
+      ...DEFAULT_PRICING_CONFIG,
+      defaultModel: 'PER_DAY',
+      enabledModels: ['FIXED', 'PER_HOUR', 'PER_DAY', 'PER_MONTH', 'PER_MILESTONE', 'PERCENTAGE'],
+    },
+    REAL_ESTATE: {
+      ...DEFAULT_PRICING_CONFIG,
+      defaultModel: 'FIXED',
+      enabledModels: ['FIXED', 'PER_UNIT', 'PERCENTAGE', 'PER_MILESTONE'],
+    },
+  };
+  return {
+    ...profile,
+    pricingConfig: byIndustry[profile.industryKey] || { ...DEFAULT_PRICING_CONFIG },
+  };
 }

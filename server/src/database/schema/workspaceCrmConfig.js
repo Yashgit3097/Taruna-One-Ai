@@ -24,6 +24,7 @@ export const workspaceCrmProfiles = pgTable(
     businessDescription: text('business_description'),
     productsOrServices: text('products_or_services'),
     terminology: jsonb('terminology').notNull().default({}),
+    pricingConfig: jsonb('pricing_config').notNull().default({}),
     aiContext: text('ai_context'),
     configurationVersion: integer('configuration_version').notNull().default(1),
     setupCompleted: boolean('setup_completed').notNull().default(false),
